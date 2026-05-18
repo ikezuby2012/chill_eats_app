@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:uber_eats/core/constants/app_constants.dart';
+import 'package:uber_eats/core/theme/app_theme.dart';
+import 'package:uber_eats/core/widgets/app_network_image.dart';
+import 'package:uber_eats/core/widgets/star_rating.dart';
+import 'package:uber_eats/features/home/domain/entities/food_entity.dart';
+import 'package:uber_eats/features/home/presentation/bloc/home_bloc.dart';
+import 'package:uber_eats/features/home/presentation/widgets/shimmer_carousel.dart';
+
+class FoodCarousel extends StatelessWidget {
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<HomeBloc, HomeState>(
+      builder: (context, state) {
+        if (state.status == HomeStatus.loading) {
+          return ShimmerCarousel();
+        }
+        final items = state.filteredItems.take(4).toList();
+        if (items.isEmpty) return const SizedBox.shrink();
+        return SizedBox(
+          height: 230,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemCount: items.length,
+            itemBuilder: (_, i) => _FoodCarouselCard(item: items[i]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _FoodCarouselCard extends StatelessWidget {
+  final FoodItem item;
+
+  const _FoodCarouselCard({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return GestureDetector(
+      onTap: () => context.push(AppConstants.productRoute, extra: item),
+      child: Container(
+        width: 160,
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.darkCard : AppColors.lightCard,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: AppNetworkImage(
+                width: double.infinity,
+                url: item.imageUrl,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.description,
+                    style: const TextStyle(
+                      color: AppColors.textGrey,
+                      fontSize: 11,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      StarRating(rating: item.rating),
+                      const Spacer(),
+                      Text(
+                        '\$${item.price.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -4,29 +4,34 @@ import 'package:jwt_decoder/jwt_decoder.dart';
 import 'package:uber_eats/core/constants/exceptions.dart';
 
 const _IsProduction = false;
-const _localUrl = "https://127.0.0.1:5001/api/v1";
+const _localUrl = "http://192.168.0.118:5000/api/v1"; //"http://10.10.10.209:5000/api/v1";
 const _prodUrl = "";
 const _tokenKey = 'access_token';
 const _refreshKey = 'refresh_token';
 const _baseUrl = _IsProduction ? _prodUrl : _localUrl;
 
 class ApiClient {
-  late final Dio dio;
+  final Dio dio;
+
   final FlutterSecureStorage _storage;
 
-  ApiClient({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage() {
-    dio = Dio(
-      BaseOptions(
-        baseUrl: _baseUrl,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 30),
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-      ),
-    )..interceptors.add(_AuthInterceptor(_storage, dio));
+  ApiClient({
+    FlutterSecureStorage? storage,
+  })  : _storage = storage ?? const FlutterSecureStorage(),
+        dio = Dio(
+          BaseOptions(
+            baseUrl: _baseUrl,
+            connectTimeout: const Duration(seconds: 60),
+            receiveTimeout: const Duration(seconds: 120),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+          ),
+        ) {
+    dio.interceptors.add(
+      _AuthInterceptor(_storage, dio),
+    );
   }
 }
 

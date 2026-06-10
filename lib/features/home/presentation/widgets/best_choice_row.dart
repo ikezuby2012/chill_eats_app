@@ -4,13 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:uber_eats/core/constants/app_constants.dart';
 import 'package:uber_eats/features/home/domain/entities/food_entity.dart';
 import 'package:uber_eats/features/home/presentation/bloc/home_bloc.dart';
+import 'package:uber_eats/features/user/home/presentation/bloc/user_home_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 
 class BestChoiceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<HomeBloc, HomeState>(
+    return BlocBuilder<UserHomeBloc, UserHomeState>(
       builder: (context, state) {
         final items = state.foodItems
             .where((i) => i.category == 'Best Choice')

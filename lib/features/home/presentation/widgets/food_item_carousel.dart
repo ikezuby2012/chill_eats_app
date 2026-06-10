@@ -4,12 +4,13 @@ import 'package:uber_eats/core/widgets/app_network_image.dart';
 import 'package:uber_eats/features/home/domain/entities/food_entity.dart';
 import 'package:uber_eats/features/home/presentation/bloc/home_bloc.dart';
 import 'package:uber_eats/features/home/presentation/widgets/shimmer_carousel.dart';
+import 'package:uber_eats/features/user/home/presentation/bloc/user_home_bloc.dart';
 
 class FoodItemCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<HomeBloc, HomeState>(
+    return BlocBuilder<UserHomeBloc, UserHomeState>(
       builder: (context, state) {
         if (state.status == HomeStatus.loading) {
           return ShimmerCarousel();

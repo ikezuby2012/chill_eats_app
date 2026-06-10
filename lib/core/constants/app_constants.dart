@@ -1,5 +1,5 @@
 class AppConstants {
-  static const String appName = 'Uber Eats';
+  static const String appName = 'Chill Eats';
 
   // Routes
   static const String splashRoute = '/';
@@ -14,9 +14,12 @@ class AppConstants {
   static const String profileRoute = '/profile';
   static const String trackingRoute = '/tracking';
   static const String restaurantRoute = '/restaurant';
+  static const String registerRoute = '/register-user';
+  static const String browseRoute = '/browse';
+  static const String addressSearch = '/address-search';
 
   // Google Maps - replace with your key
-  static const String googleMapsApiKey = 'YOUR_GOOGLE_MAPS_API_KEY';
+  static const String googleMapsApiKey = 'AIzaSyC9VDIMgnNiFOt-WsZYJSbMLmPY4uh1d5k'; //'AIzaSyDRHieI1IZUgUDm6raxLlKHut8fCt45NIs';
 
   // Mock image URLs
   static const String burgerUrl =

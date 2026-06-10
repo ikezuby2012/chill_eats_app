@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uber_eats/features/home/presentation/widgets/infinite_food_list.dart';
 
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/theme/app_theme.dart';
-import '../../data/repositories/mock_food_repository.dart';
-import '../../domain/entities/food_entity.dart';
+import '../../../../../core/constants/app_constants.dart';
+import '../../../../../core/theme/app_theme.dart';
+import '../../../../home/data/repositories/mock_food_repository.dart';
+import '../../../../home/domain/entities/food_entity.dart';
 
 class RestaurantProfilePage extends StatefulWidget {
   final Restaurant? restaurant;
@@ -164,7 +164,7 @@ class _UberEatsBadge extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text('Uber',
+          const Text('Chill',
               style: TextStyle(
                   color: Colors.black,
                   fontWeight: FontWeight.w900,

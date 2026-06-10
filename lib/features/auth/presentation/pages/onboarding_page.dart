@@ -58,7 +58,7 @@ class OnboardingPage extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
-                          'Uber ',
+                          'Chill ',
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,

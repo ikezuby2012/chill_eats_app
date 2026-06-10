@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uber_eats/core/utils/extension.dart';
 import 'package:uber_eats/core/widgets/app_button.dart';
 import '../bloc/auth_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -67,7 +68,13 @@ class _OtpPageState extends State<OtpPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BlocListener<AuthBloc, AuthState>(
       listener: (context, state) {
-        if (state.status == AuthStatus.authenticated) {
+        if (state is Authenticated) {
+          if (state.message.isNotNullOrEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.message!)),
+            );
+          }
+
           context.go(AppConstants.homeRoute);
         }
       },
@@ -112,55 +119,64 @@ class _OtpPageState extends State<OtpPage> {
                 // OTP input boxes
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: List.generate(4, (i) {
-                    return SizedBox(
-                      width: 64,
-                      height: 64,
-                      child: TextField(
-                        controller: _controllers[i],
-                        focusNode: _focusNodes[i],
-                        keyboardType: TextInputType.number,
-                        maxLength: 1,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : Colors.black,
+                  children: List.generate(6, (i) {
+                    return Expanded(
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          maxWidth: 64,
+                          minHeight: 44,
+                          maxHeight: 64,
                         ),
-                        decoration: InputDecoration(
-                          counterText: '',
-                          filled: true,
-                          fillColor: isDark
-                              ? AppColors.darkSurface
-                              : AppColors.lightSurface,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: AppColors.primary,
-                              width: 2,
+                        child: AspectRatio(
+                          aspectRatio: 1.0,
+                          child: TextField(
+                            controller: _controllers[i],
+                            focusNode: _focusNodes[i],
+                            keyboardType: TextInputType.number,
+                            maxLength: 1,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? Colors.white : Colors.black,
                             ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: isDark
-                                  ? AppColors.darkBorder
-                                  : AppColors.lightBorder,
+                            decoration: InputDecoration(
+                              counterText: '',
+                              filled: true,
+                              fillColor: isDark
+                                  ? AppColors.darkSurface
+                                  : AppColors.lightSurface,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: AppColors.primary,
+                                  width: 2,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: isDark
+                                      ? AppColors.darkBorder
+                                      : AppColors.lightBorder,
+                                ),
+                              ),
                             ),
+                            onChanged: (v) {
+                              if (v.isNotEmpty && i < 5) {
+                                _focusNodes[i + 1].requestFocus();
+                              } else if (v.isEmpty && i > 0) {
+                                _focusNodes[i - 1].requestFocus();
+                              }
+                              setState(() {});
+                            },
                           ),
                         ),
-                        onChanged: (v) {
-                          if (v.isNotEmpty && i < 3) {
-                            _focusNodes[i + 1].requestFocus();
-                          } else if (v.isEmpty && i > 0) {
-                            _focusNodes[i - 1].requestFocus();
-                          }
-                          setState(() {});
-                        },
                       ),
                     );
                   }),
@@ -214,7 +230,7 @@ class _OtpPageState extends State<OtpPage> {
                   builder: (context, state) => AppButton(
                     text: 'Continue',
                     isLoading: state.status == AuthStatus.verifyingOtp,
-                    onPressed: _otp.length == 4
+                    onPressed: _otp.length == 6
                         ? () =>
                               context.read<AuthBloc>().add(VerifyOtpEvent(_otp))
                         : null,
@@ -268,7 +284,7 @@ class _OtpPageState extends State<OtpPage> {
 
   void _onKeyTap(String key) {
     if (key == '⌫') {
-      for (int i = 3; i >= 0; i--) {
+      for (int i = 5; i >= 0; i--) {
         if (_controllers[i].text.isNotEmpty) {
           _controllers[i].clear();
           _focusNodes[i].requestFocus();
@@ -277,10 +293,10 @@ class _OtpPageState extends State<OtpPage> {
         }
       }
     } else if (key.isNotEmpty) {
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < 6; i++) {
         if (_controllers[i].text.isEmpty) {
           _controllers[i].text = key;
-          if (i < 3) _focusNodes[i + 1].requestFocus();
+          if (i < 5) _focusNodes[i + 1].requestFocus();
           setState(() {});
           return;
         }

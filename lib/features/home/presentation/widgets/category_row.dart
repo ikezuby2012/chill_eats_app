@@ -3,13 +3,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uber_eats/core/theme/app_theme.dart';
 import 'package:uber_eats/features/home/presentation/bloc/home_bloc.dart';
 import 'package:uber_eats/features/home/presentation/widgets/sushi_category_row.dart';
+import 'package:uber_eats/features/user/home/presentation/bloc/user_home_bloc.dart';
 
 class CategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return BlocBuilder<HomeBloc, HomeState>(
+    return BlocBuilder<UserHomeBloc, UserHomeState>(
       builder: (context, state) {
         final cats = state.categories.isEmpty
             ? MockCats.cats

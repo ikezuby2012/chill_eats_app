@@ -58,58 +58,59 @@ class Cart extends Equatable {
 class CartSummary extends Equatable {
   final double subtotal;
   final double deliveryFee;
-  final double discount;
+  final double promoDiscount;
   final double tax;
   final double total;
-  final bool meetsMinimumOrder;   // PRD: disable checkout when false
-  final double? minimumOrderAmount;
-  final double? shortfallAmount;  // how much more to order — shown in UI
+  final String? promoCode;
+  final bool freeDelivery;
+  final bool meetMinimumOrder;
 
   const CartSummary({
     required this.subtotal,
     required this.deliveryFee,
-    required this.discount,
+    required this.promoDiscount,
     required this.tax,
     required this.total,
-    required this.meetsMinimumOrder,
-    this.minimumOrderAmount,
-    this.shortfallAmount,
+    this.promoCode,
+    required this.freeDelivery,
+    required this.meetMinimumOrder,
   });
 
   const CartSummary.zero()
       : subtotal = 0,
         deliveryFee = 0,
-        discount = 0,
+        promoDiscount = 0,
         tax = 0,
         total = 0,
-        meetsMinimumOrder = false,
-        minimumOrderAmount = null,
-        shortfallAmount = null;
+        promoCode = null,
+        freeDelivery = false,
+        meetMinimumOrder = false;
 
   factory CartSummary.fromJson(Map<String, dynamic> json) {
-    final parsedSubtotal = (json['subtotal'] as num? ?? 0.0).toDouble();
-    final meetsMin = json['meetMinimumOrder'] as bool? ?? true;
-    const baselineMinimum = 15.0;
-
-    final computedShortfall = !meetsMin && parsedSubtotal < baselineMinimum
-        ? baselineMinimum - parsedSubtotal
-        : 0.0;
-
     return CartSummary(
-      subtotal: parsedSubtotal,
+      subtotal: (json['subtotal'] as num? ?? 0.0).toDouble(),
       deliveryFee: (json['deliveryFee'] as num? ?? 0.0).toDouble(),
-      discount: (json['promoDiscount'] as num? ?? 0.0).toDouble(),
+      promoDiscount: (json['promoDiscount'] as num? ?? 0.0).toDouble(),
       tax: (json['tax'] as num? ?? 0.0).toDouble(),
       total: (json['total'] as num? ?? 0.0).toDouble(),
-      meetsMinimumOrder: meetsMin,
-      minimumOrderAmount: baselineMinimum,
-      shortfallAmount: computedShortfall > 0 ? computedShortfall : null,
+      promoCode: json['promoCode'] as String?,
+      freeDelivery: json['freeDelivery'] as bool? ?? false,
+      meetMinimumOrder: json['meetMinimumOrder'] as bool? ?? false,
     );
   }
 
+  double get shortfallAmount {
+    const min = 15.0;
+    return subtotal < min ? min - subtotal : 0.0;
+  }
+
   /// 🟢 NEW: Calculate locally from CartItem snapshots (Optimistic UI updates)
-  factory CartSummary.calculateFromItems(List<CartItem> items, {double existingDiscount = 0.0}) {
-    // 1. Sum up all items (unitPrice * quantity) using fold
+  factory CartSummary.calculateFromItems(
+      List<CartItem> items, {
+        double existingDiscount = 0.0,
+        bool freeDelivery = false,
+      }) {
+    // 1. Sum up all items (unitPrice * quantity)
     final computedSubtotal = items.fold<double>(
       0.0,
           (sum, item) => sum + (item.unitPrice * item.quantity),
@@ -118,12 +119,13 @@ class CartSummary extends Equatable {
     // 2. Business Rules constants (Keep these matching your backend settings)
     const baselineMinimum = 15.0;
     const taxRate = 0.08; // 8% local estimated tax
-    final computedDeliveryFee = computedSubtotal > 0 ? 3.99 : 0.0;
+    final computedDeliveryFee = freeDelivery || computedSubtotal == 0
+        ? 0.0
+        : 3.99;
 
     // 3. Mathematical evaluations
     final computedTax = computedSubtotal * taxRate;
     final meetsMin = computedSubtotal >= baselineMinimum || computedSubtotal == 0;
-    final computedShortfall = !meetsMin ? baselineMinimum - computedSubtotal : 0.0;
 
     // 4. Calculate absolute total (Subtotal + Delivery + Tax - Promo)
     final calculatedTotal = (computedSubtotal + computedDeliveryFee + computedTax) - existingDiscount;
@@ -131,18 +133,27 @@ class CartSummary extends Equatable {
     return CartSummary(
       subtotal: computedSubtotal,
       deliveryFee: computedDeliveryFee,
-      discount: existingDiscount,
+      promoDiscount: existingDiscount,
       tax: computedTax,
       // Ensure total never dips below $0.0 due to a massive coupon
       total: calculatedTotal > 0 ? calculatedTotal : 0.0,
-      meetsMinimumOrder: meetsMin,
-      minimumOrderAmount: baselineMinimum,
-      shortfallAmount: computedShortfall > 0 ? computedShortfall : null,
+      promoCode: null,
+      freeDelivery: freeDelivery,
+      meetMinimumOrder: meetsMin,
     );
   }
 
   @override
-  List<Object?> get props => [subtotal, deliveryFee, discount, tax, total, meetsMinimumOrder];
+  List<Object?> get props => [
+    subtotal,
+    deliveryFee,
+    promoDiscount,
+    tax,
+    total,
+    promoCode,
+    freeDelivery,
+    meetMinimumOrder,
+  ];
 }
 
 /// Returned by the server on a cross-restaurant add (HTTP 409)

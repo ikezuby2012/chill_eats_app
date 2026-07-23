@@ -1,0 +1,1 @@
+enum UIStateStatus { loading, empty, error, success }

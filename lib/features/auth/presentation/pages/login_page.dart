@@ -205,11 +205,12 @@ class _LoginPageState extends State<LoginPage> {
                 BlocBuilder<AuthBloc, AuthState>(
                   builder: (context, state) => AppButton(
                     text: 'Login',
-                    isLoading: state.status == AuthStatus.sendingOtp,
+                    isLoading: state is AuthLoading,
                     onPressed: () => context.read<AuthBloc>().add(
-                      _emailMode
-                          ? SocialLoginEvent('email')
-                          : SendOtpEvent('phone'),
+                      LoginRequested(email: "8claudia@wshu.net", password: "simpleAbc123(")
+                      // _emailMode
+                      //     ? SocialLoginEvent('email')
+                      //     : SendOtpEvent('phone'),
                     ),
                   ),
                 ),

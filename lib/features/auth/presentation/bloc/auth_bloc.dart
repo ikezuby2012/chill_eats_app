@@ -105,6 +105,8 @@ class AuthState extends Equatable {
   final String? error;
   final bool canResend;
   final int resendCountdown;
+  final AppUser? user;
+  final String? message;
 
   const AuthState({
     this.status = AuthStatus.unauthenticated,
@@ -112,6 +114,8 @@ class AuthState extends Equatable {
     this.error,
     this.canResend = false,
     this.resendCountdown = 30,
+    this.user,
+    this.message,
   });
 
   AuthState copyWith({
@@ -120,12 +124,16 @@ class AuthState extends Equatable {
     String? error,
     bool? canResend,
     int? resendCountdown,
+    AppUser? user,
+    String? message,
   }) => AuthState(
     status: status ?? this.status,
     phone: phone ?? this.phone,
     error: error,
     canResend: canResend ?? this.canResend,
     resendCountdown: resendCountdown ?? this.resendCountdown,
+    user: user ?? this.user,
+    message: message ?? this.message,
   );
 
   @override
@@ -262,10 +270,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         '/auth/login',
         data: {'email': e.email, 'password': e.password},
       );
+
+      if (resp.statusCode != 200 && resp.statusCode != 201) {
+        final errMessage =
+            resp.data["detail"] ??
+            resp.data["message"] ??
+            "something went wrong";
+        emit(
+          state.copyWith(status: AuthStatus.unauthenticated, error: errMessage),
+        );
+      }
+
       final status = resp.data['status'] as String;
       if (status.toLowerCase() == "success") {
-        final message = resp
-            .data['message'];
+        final message = resp.data['message'];
         final data = resp.data['data']?['user'];
         final accessToken = resp.data['data']?['token'];
         final refreshToken = resp.data['data']?['refreshToken'];
@@ -275,21 +293,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         final user = _buildUser(data);
 
         // authenticated
-        emit(Authenticated(user, message: message));
+        emit(
+          state.copyWith(
+            status: AuthStatus.authenticated,
+            user: user,
+            message: message,
+          ),
+        );
       }
     } on DioException catch (ex) {
       print(ex);
       final msg =
           ex.response?.data['detail'] ??
-              ex.response?.data['message'] ??
-              'OTP verification failed';
-      emit(
-        UnverifiedUser(
-          userId: e.email,
-          contact: e.password,
-          errorMsg: msg,
-        ),
-      );
+          ex.response?.data['message'] ??
+          'OTP verification failed';
+      emit(Unauthenticated(message: msg));
     }
   }
 
@@ -361,15 +379,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       final status = resp.data['status'] as String;
       if (status.toLowerCase() == "success") {
-        final message = resp
-            .data['message'];
+        final message = resp.data['message'];
         final data = resp.data['data']?['user'];
         final accessToken = resp.data['data']?['token'];
         final refreshToken = resp.data['data']?['refreshToken'];
 
         await _persist(accessToken, refreshToken);
 
-        final user = _buildUser(data, accessToken: accessToken, refreshToken: refreshToken);
+        final user = _buildUser(
+          data,
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+        );
 
         // authenticated
         emit(Authenticated(user, message: message));
@@ -457,7 +478,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
-  AppUser _buildUser(Map<String, dynamic> d, {String? accessToken, String? refreshToken}) {
+  AppUser _buildUser(
+    Map<String, dynamic> d, {
+    String? accessToken,
+    String? refreshToken,
+  }) {
     return AppUser.fromTokenPayload(
       d,
       accessToken: accessToken ?? "",

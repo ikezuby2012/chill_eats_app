@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uber_eats/core/theme/app_theme.dart';
 
 class CustomerShell extends StatelessWidget {
   final Widget child;
@@ -54,7 +55,7 @@ class CustomerShell extends StatelessWidget {
       bottomNavigationBar: _AppBottomNav(
         tabs: _tabs,
         currentIndex: _currentIndex,
-        accentColor: Colors.blue,
+        accentColor: AppColors.primary,
         onTap: (i) => context.go(_tabs[i].route),
       ),
     );
@@ -78,7 +79,7 @@ class _AppBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF1A1A1A) : Colors.white;
+    final bgColor = isDark ? AppColors.darkBg : AppColors.lightBg;
 
     return Container(
       decoration: BoxDecoration(

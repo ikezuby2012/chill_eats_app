@@ -14,6 +14,11 @@ class AddressDto {
   final bool isDefault;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final String? deliveryInstructions;
+  final String? buildingType;
+  final String? addressLabel;
+  final Map<String, dynamic>? buildingDetails;
+
 
   AddressDto({
     required this.id,
@@ -31,6 +36,10 @@ class AddressDto {
     required this.isDefault,
     this.createdAt,
     this.updatedAt,
+    this.deliveryInstructions,
+    this.buildingType,
+    this.addressLabel,
+    this.buildingDetails
   });
 
   factory AddressDto.fromJson(Map<String, dynamic> json) {
@@ -58,6 +67,10 @@ class AddressDto {
       updatedAt: json['updatedAt'] != null
           ? DateTime.parse(json['updatedAt'])
           : null,
+      deliveryInstructions: json['deliveryInstructions'],
+      buildingType: json['buildingType'],
+      addressLabel: json['addressLabel'],
+      buildingDetails: json['buildingDetails']
     );
   }
 
@@ -79,5 +92,16 @@ class AddressDto {
       'createdAt': createdAt?.toIso8601String(),
       'updatedAt': updatedAt?.toIso8601String(),
     };
+  }
+}
+
+extension UserAddressListExtension on List<AddressDto> {
+  AddressDto? get isDefault {
+    if (isEmpty) return null;
+
+    return firstWhere(
+          (address) => address.isDefault,
+      orElse: () => first,
+    );
   }
 }

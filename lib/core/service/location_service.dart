@@ -41,13 +41,14 @@ class LocationService {
       if (placemarks.isNotEmpty) {
         Placemark place = placemarks[0];
 
-        String district = place.subAdministrativeArea ?? place.locality ?? 'Unknown District';
+        String district =
+            place.subAdministrativeArea ?? place.locality ?? 'Unknown District';
 
         return {
           'district': district,
           'state': place.administrativeArea ?? 'N/A',
           'country': place.country ?? 'N/A',
-          'countryCode': place.isoCountryCode ?? 'N/A'
+          'countryCode': place.isoCountryCode ?? 'N/A',
         };
       }
     } catch (e) {
@@ -55,5 +56,16 @@ class LocationService {
     }
 
     return null;
+  }
+
+  static Future<Position> getCurrentGPSLocation() async {
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    return await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.high,
+    );
   }
 }

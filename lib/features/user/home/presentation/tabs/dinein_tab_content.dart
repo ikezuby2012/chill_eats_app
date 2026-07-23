@@ -1,8 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uber_eats/core/constants/app_constants.dart';
 import 'package:uber_eats/core/theme/app_theme.dart';
+import 'package:uber_eats/features/user/home/presentation/bloc/restaurant_bloc.dart';
+import 'package:uber_eats/features/user/home/presentation/bloc/user_home_bloc.dart';
+import 'package:uber_eats/features/user/home/presentation/widget/dinetab_loading_widget.dart';
 
 class DineInTabContent extends StatelessWidget {
   const DineInTabContent();
@@ -107,65 +111,124 @@ class DineInTabContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return CustomScrollView(
-      slivers: [
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (_, i) =>
-                _FullBleedCard(restaurant: _mainRestaurants[i], isDark: isDark),
-            childCount: _mainRestaurants.length,
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-                child: Row(
-                  children: [
-                    Text(
-                      'Popular near you',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () => context.push(AppConstants.restaurantRoute),
-                      child: const Text(
-                        'see all',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _PopularNearbyStrip(items: _popularNearby, isDark: isDark),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
 
-        // ── More full-bleed cards ───────────────────────────────────────────
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (_, i) => _FullBleedCard(
-              restaurant: _bottomRestaurants[i],
-              isDark: isDark,
+    final internationalCuisine = context.select(
+          (RestaurantBloc bloc) => bloc.state.internationalCuisine,
+    );
+
+    return BlocBuilder<UserHomeBloc, UserHomeState>(
+      builder: (context, state) {
+        // ── Loading ──────────────────────────────────────────────────────
+        if (state.status == UserHomeStatus.loading) {
+          return const DineInSkeletonLoading();
+        }
+
+        // ── Error ────────────────────────────────────────────────────────
+        if (state.status == UserHomeStatus.failure) {
+          return DineInErrorState(
+            message: state.error,
+            onRetry: () =>
+                context.read<UserHomeBloc>().add(LoadDineInRestaurantsEvent()),
+          );
+        }
+
+        // ── Empty ────────────────────────────────────────────────────────
+        if (state.status == UserHomeStatus.success &&
+            state.nearbyMenuItemDto!.isEmpty) {
+          return DineInEmptyState(
+            onRefresh: () =>
+                context.read<UserHomeBloc>().add(LoadDineInRestaurantsEvent()),
+          );
+        }
+
+        return CustomScrollView(
+          slivers: [
+            SliverList(
+              delegate: SliverChildBuilderDelegate((_, i) {
+                final sortedRestaurants = [...state.nearbyRestaurants]
+                  ..sort((a, b) => a.rating.compareTo(b.rating));
+                final restaurant = sortedRestaurants[i];
+
+                return _FullBleedCard(
+                  restaurant: _DineInRestaurant(
+                    name: restaurant.name,
+                    rating: restaurant.rating,
+                    imgUrl: restaurant.bannerUrl ?? "",
+                  ),
+                  isDark: isDark,
+                );
+              }, childCount: state.nearbyRestaurants.length),
             ),
-            childCount: _bottomRestaurants.length,
-          ),
-        ),
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Popular near you',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () =>
+                              context.push(AppConstants.restaurantRoute),
+                          child: const Text(
+                            'see all',
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _PopularNearbyStrip(
+                    items: state.nearbyMenuItemDto!
+                        .map(
+                          (e) => _PopularNearbyItem(
+                            name: e.menuItemName,
+                            rating: e.restaurantRating,
+                            deliveryTime: e.deliveryTime,
+                            imgUrl: e.imageLink,
+                            deliveryFee: e.deliveryFee,
+                          ),
+                        )
+                        .toList(),
+                    isDark: isDark,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
 
-        SliverToBoxAdapter(child: _DineInFooter(isDark: isDark)),
-      ],
+            SliverList(
+              delegate: SliverChildBuilderDelegate((_, i) {
+                final restaurant = internationalCuisine[i];
+
+                return _FullBleedCard(
+                  restaurant: _DineInRestaurant(
+                    name: restaurant.name,
+                    rating: restaurant.restaurantRating,
+                    imgUrl: restaurant.imageUrl ?? "",
+                  ),
+                  isDark: isDark,
+                );
+              }, childCount: state.nearbyRestaurants.length),
+            ),
+
+            SliverToBoxAdapter(child: _DineInFooter(isDark: isDark)),
+          ],
+        );
+      },
     );
   }
 }

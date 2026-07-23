@@ -1,8 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:uber_eats/core/constants/app_constants.dart';
 import 'package:uber_eats/core/theme/app_theme.dart';
+import 'package:uber_eats/features/user/home/presentation/bloc/user_home_bloc.dart';
+import 'package:uber_eats/features/user/home/presentation/widget/pickup_skeleton_loading.dart';
 
 class PickupTabContent extends StatefulWidget {
   const PickupTabContent({super.key});
@@ -23,70 +28,76 @@ class _PickupTabContentState extends State<PickupTabContent> {
     _PickupCategory(label: 'Sushi', emoji: '🍣'),
   ];
 
-  static const _restaurants = [
-    _PickupRestaurant(
-      name: 'Ice Cream Bar',
-      tags: 'Desserts • Ice Cream',
-      rating: 4.1,
-      deliveryTime: '10-25 min',
-      pickupTime: '5 min',
-      imgUrl: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=600',
-    ),
-    _PickupRestaurant(
-      name: 'Burgs Restaurant',
-      tags: 'Burgers • American',
-      rating: 4.3,
-      deliveryTime: '15-30 min',
-      pickupTime: '8 min',
-      imgUrl:
-          'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600',
-    ),
-    _PickupRestaurant(
-      name: 'Spice Garden',
-      tags: 'Indian • Curry',
-      rating: 4.5,
-      deliveryTime: '20-35 min',
-      pickupTime: '10 min',
-      imgUrl:
-          'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=600',
-    ),
-    _PickupRestaurant(
-      name: 'Sushi Yama',
-      tags: 'Japanese • Sushi',
-      rating: 4.7,
-      deliveryTime: '18-28 min',
-      pickupTime: '6 min',
-      imgUrl:
-          'https://images.unsplash.com/photo-1569050467447-ce54b3bbc37d?w=600',
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(child: _PickupMapSection(isDark: isDark)),
-        SliverToBoxAdapter(
-          child: _PickupCategoryChips(
-            categories: _categories,
-            selectedIndex: _selectedCategory,
-            onSelected: (i) => setState(
-              () => _selectedCategory = _selectedCategory == i ? -1 : i,
+    return BlocBuilder<UserHomeBloc, UserHomeState>(
+      builder: (context, state) {
+        if (state.status == UserHomeStatus.loading) {
+          return const PickUpSkeletonLoading();
+        }
+
+        if (state.status == UserHomeStatus.failure) {
+          return PickUpErrorState(
+            message: state.error,
+            onRetry: () =>
+                context.read<UserHomeBloc>().add(LoadPickupRestaurantsEvent()),
+          );
+        }
+
+        if (state.status == UserHomeStatus.success &&
+            state.nearbyRestaurants.isEmpty) {
+          return PickUpEmptyState(
+            onRefresh: () =>
+                context.read<UserHomeBloc>().add(LoadPickupRestaurantsEvent()),
+          );
+        }
+
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: _PickupMapSection(isDark: isDark, userCoordinate: state.userCoordinate!, nearbyCoordinates: state.nearbyCoordinates,)),
+            SliverToBoxAdapter(
+              child: _PickupCategoryChips(
+                categories: state.categories.map((e) => _PickupCategory(label: e, emoji: '🍟')).toList(),
+                selectedIndex: _selectedCategory,
+                onSelected: (i) => setState(
+                  () => _selectedCategory = _selectedCategory == i ? -1 : i,
+                ),
+                isDark: isDark,
+              ),
             ),
-            isDark: isDark,
-          ),
-        ),
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-                (_, i) => _PickupRestaurantCard(
-                restaurant: _restaurants[i], isDark: isDark),
-            childCount: _restaurants.length,
-          ),
-        ),
-        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
-      ],
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (_, i) {
+                  final restaurant = state.nearbyRestaurants[i];
+
+                  return _PickupRestaurantCard(
+                    restaurant: _PickupRestaurant(
+                      Id: restaurant.id,
+                      name: restaurant.name,
+                      imgUrl: restaurant.bannerUrl ?? "",
+                      tags: restaurant.isCompanyPartner ? "Company Partner" : "",
+                      deliveryTime:
+                      "${restaurant.estDeliveryMin}-${restaurant.estDeliveryMax} min",
+                      pickupTime: restaurant.deliveryTimeLabel,
+                      rating: restaurant.rating,
+                    ),
+                    isDark: isDark,
+                  );
+                },
+                childCount: state.nearbyRestaurants.length,
+              ),
+            ),
+            const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+          ],
+        );
+      },
     );
   }
 }
@@ -167,10 +178,11 @@ class _PickupCategoryChips extends StatelessWidget {
 
 // ── Restaurant card below the map ──────────────────────────────────────────────
 class _PickupRestaurant {
-  final String name, tags, deliveryTime, pickupTime, imgUrl;
+  final String Id, name, tags, deliveryTime, pickupTime, imgUrl;
   final double rating;
 
   const _PickupRestaurant({
+    required this.Id,
     required this.name,
     required this.tags,
     required this.rating,
@@ -189,7 +201,7 @@ class _PickupRestaurantCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {},
+      onTap: () => context.push("/restaurant-profile/${restaurant.Id}"), //AppConstants.restaurantRoute
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -326,8 +338,10 @@ class _PickupRestaurantCard extends StatelessWidget {
 
 class _PickupMapSection extends StatefulWidget {
   final bool isDark;
+  final LatLng userCoordinate;
+  final List<LatLng> nearbyCoordinates;
 
-  const _PickupMapSection({required this.isDark});
+  const _PickupMapSection({required this.isDark, required this.userCoordinate, required this.nearbyCoordinates});
 
   @override
   State<_PickupMapSection> createState() => _PickupMapSectionState();
@@ -340,23 +354,25 @@ class _PickupMapSectionState extends State<_PickupMapSection>
   late Animation<double> _pulse;
 
   // London Hall area coordinates
-  static const _center = LatLng(51.5074, -0.1278);
+  late final _center = widget.userCoordinate;
 
   // Mock restaurant pin positions around the centre
-  static const _pins = [
-    LatLng(51.5120, -0.1350),
-    LatLng(51.5090, -0.1180),
-    LatLng(51.5050, -0.1300),
-    LatLng(51.5140, -0.1250),
-    LatLng(51.5030, -0.1200),
-    LatLng(51.5070, -0.1400),
-    LatLng(51.5100, -0.1100),
-    LatLng(51.5060, -0.1450),
-    LatLng(51.5130, -0.1150),
-    LatLng(51.5020, -0.1350),
-    LatLng(51.5085, -0.1320),
-    LatLng(51.5045, -0.1230),
-  ];
+  // static const _pins = [
+  //   LatLng(51.5120, -0.1350),
+  //   LatLng(51.5090, -0.1180),
+  //   LatLng(51.5050, -0.1300),
+  //   LatLng(51.5140, -0.1250),
+  //   LatLng(51.5030, -0.1200),
+  //   LatLng(51.5070, -0.1400),
+  //   LatLng(51.5100, -0.1100),
+  //   LatLng(51.5060, -0.1450),
+  //   LatLng(51.5130, -0.1150),
+  //   LatLng(51.5020, -0.1350),
+  //   LatLng(51.5085, -0.1320),
+  //   LatLng(51.5045, -0.1230),
+  // ];
+
+  late final List<LatLng> _pins = widget.nearbyCoordinates;
 
   @override
   void initState() {
@@ -407,7 +423,7 @@ class _PickupMapSectionState extends State<_PickupMapSection>
 
               // Restaurant pin markers (fork & knife icon)
               MarkerLayer(
-                markers: _pins
+                markers: widget.nearbyCoordinates
                     .map(
                       (pos) => Marker(
                         point: pos,
@@ -542,15 +558,12 @@ class _MapSearchBar extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
-              style: const TextStyle(
-                  color: Color(0xFF333333),
-                  fontSize: 14
-              ),
+              style: const TextStyle(color: Color(0xFF333333), fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'What are you craving?',
                 hintStyle: const TextStyle(
-                    color: Color(0xFF888888),
-                    fontSize: 14
+                  color: Color(0xFF888888),
+                  fontSize: 14,
                 ),
                 border: InputBorder.none,
                 focusedBorder: InputBorder.none,

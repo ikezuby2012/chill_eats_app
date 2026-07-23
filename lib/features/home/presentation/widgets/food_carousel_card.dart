@@ -19,7 +19,7 @@ class FoodCarousel extends StatelessWidget {
         if (state.status == HomeStatus.loading) {
           return ShimmerCarousel();
         }
-        final items = state.filteredItems.take(4).toList();
+        final items = state.nearbyRestaurants.take(4).toList();
         if (items.isEmpty) return const SizedBox.shrink();
         return SizedBox(
           height: 230,
@@ -28,7 +28,7 @@ class FoodCarousel extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemCount: items.length,
-            itemBuilder: (_, i) => _FoodCarouselCard(item: items[i]),
+            itemBuilder: (_, i) =>  SizedBox.shrink()   //_FoodCarouselCard(item: items[i]),
           ),
         );
       },

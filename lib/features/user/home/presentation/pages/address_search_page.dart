@@ -8,6 +8,7 @@ import "package:uber_eats/core/theme/app_theme.dart";
 import "package:uber_eats/features/user/home/data/entities/address_search_result.dart";
 
 import 'package:uber_eats/core/constants/app_constants.dart';
+import "package:uber_eats/features/user/home/data/service/hive_history_service.dart";
 
 class AddressSearchPage extends StatefulWidget {
   const AddressSearchPage({super.key});
@@ -27,13 +28,15 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
   static const _bgCard = Color(0xFF1E293B); // card surface
   static const _bgInput = Color(0xFF1E293B); // search input bg
   static const _selectedBg = Color(0xFF1E293B); // selected card bg
-  static const _selectedBorder = Color(0xFFEF4444); // red/orange selection ring
+  static const _selectedBorder =
+      AppColors.primaryDark; // red/orange selection ring
   static const _textPrimary = Colors.white;
   static const _textSec = Color(0xFF94A3B8);
   static const _divider = Color(0xFF334155);
   static const _sectionLabel = Color(0xFF64748B);
 
   List<AddressSearchResult> _results = [];
+  List<AddressSearchResult> _recentSearches = [];
   String? _selectedId;
   bool _isSearching = false;
 
@@ -42,6 +45,13 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
+    });
+    _loadHistory();
+  }
+
+  void _loadHistory() {
+    setState(() {
+      _recentSearches = HiveHistoryService.getRecentSearches();
     });
   }
 
@@ -120,10 +130,12 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
 
   Future<void> _performSearch(String query) async {}
 
-  void _selectResult(AddressSearchResult result) {
+  void _selectResult(AddressSearchResult result) async {
     setState(() {
       _selectedId = result.placeId;
     });
+
+    await HiveHistoryService.saveRecentSearch(result);
 
     final finalSelectedAddress =
         "${result.streetAddress}, ${result.cityStateZip}";
@@ -337,7 +349,6 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
 
   Widget _buildEmptyState() {
     if (_ctrl.text.isEmpty) {
-      // Initial state — show helpful hints
       return ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
@@ -353,18 +364,34 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
               ),
             ),
           ),
-          _HintRow(
-            icon: Icons.navigation_rounded,
-            label: 'Use current location',
-          ),
-          _HintRow(
-            icon: Icons.history_rounded,
-            label: 'Recent: San Francisco Bay Area',
-          ),
-          _HintRow(
-            icon: Icons.history_rounded,
-            label: 'Recent: California City',
-          ),
+
+          if (_recentSearches.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.only(top: 20, bottom: 12),
+              child: Text(
+                'RECENT SEARCHES',
+                style: TextStyle(
+                  color: _sectionLabel,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ),
+
+            ..._recentSearches.map((item) {
+              return _HintRow(
+                icon: Icons.history_rounded,
+                // Displays the specific cached street address text line dynamically
+                label: '${item.streetAddress}, ${item.cityStateZip}',
+                onTap: () {
+                  // Populate search field or route immediately when an old result is tapped
+                  _ctrl.text = item.streetAddress;
+                  _onHistoryItemTapped(item);
+                },
+              );
+            }).toList(),
+          ],
         ],
       );
     }
@@ -443,45 +470,57 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
       ),
     );
   }
+
+  void _onHistoryItemTapped(AddressSearchResult item) {
+    context.push('/create-new-address/${item.placeId}');
+  }
 }
 
 class _HintRow extends StatelessWidget {
   final IconData icon;
   final String label;
+  final VoidCallback onTap;
 
-  const _HintRow({required this.icon, required this.label});
+  const _HintRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF334155)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
-              shape: BoxShape.circle,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF334155)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.06),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 17, color: const Color(0xFF94A3B8)),
             ),
-            child: Icon(icon, size: 17, color: const Color(0xFF94A3B8)),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
+            const SizedBox(width: 12),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

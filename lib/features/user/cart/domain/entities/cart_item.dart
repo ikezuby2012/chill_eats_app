@@ -1,46 +1,77 @@
 import 'package:equatable/equatable.dart';
+import 'package:uber_eats/features/user/cart/domain/entities/user_cart.dart';
+import 'package:uber_eats/features/user/home/data/domain/menu_item_dto.dart';
 
 class CartItem extends Equatable {
   final String id;
-  final String menuItemId;
-  final String name;         // snapshot at add-time
-  final String? imageUrl;
-  final double unitPrice;    // snapshot at add-time — may differ from live menu
-  final int quantity;        // 1–20 enforced by server and client
+  final String cartId;
+  final UserCart? cart;
+  final String? menuItemId;
+  final MenuItemDto? menuItem;
+  final int quantity;
+  final double unitPrice;
   final String? notes;
+  final DateTime? createdAt;
+  final String? createdBy;
+  final DateTime? updatedAt;
+  final String? updatedBy;
 
   const CartItem({
     required this.id,
-    required this.menuItemId,
-    required this.name,
-    this.imageUrl,
-    required this.unitPrice,
+    required this.cartId,
+    this.cart,
+    this.menuItemId,
+    this.menuItem,
     required this.quantity,
+    required this.unitPrice,
     this.notes,
+    this.createdAt,
+    this.createdBy,
+    this.updatedAt,
+    this.updatedBy,
   });
 
   double get lineTotal => unitPrice * quantity;
 
   factory CartItem.fromJson(Map<String, dynamic> json) {
-    // Safely extract the nested MenuItem relation data
-    final menuItemJson = json['menuItem'] as Map<String, dynamic>?;
-
     return CartItem(
-      id: json['id'] as String? ?? '',
-      menuItemId: json['menuItemId'] as String? ?? '',
-
-      // Pull name directly or fallback to nested relation if server flattened it
-      name: json['name'] as String? ?? menuItemJson?['name'] as String? ?? 'Unknown Item',
-
-      // Pull the image URL safely out of the nested MenuItem object
-      imageUrl: json['imageUrl'] as String? ?? menuItemJson?['imageUrl'] as String?,
-
-      // Convert incoming C# decimal numbers safely into a Dart double
-      unitPrice: (json['unitPrice'] as num? ?? menuItemJson?['price'] as num? ?? 0.0).toDouble(),
-
-      quantity: json['quantity'] as int? ?? 1,
+      id: json['id'] as String,
+      cartId: json['cartId'] as String,
+      cart: json['cart'] != null
+          ? UserCart.fromJson(json['cart'] as Map<String, dynamic>)
+          : null,
+      menuItemId: json['menuItemId'] as String?,
+      menuItem: json['menuItem'] != null
+          ? MenuItemDto.fromJson(json['menuItem'] as Map<String, dynamic>)
+          : null,
+      quantity: json['quantity'] as int,
+      unitPrice: (json['unitPrice'] as num).toDouble(),
       notes: json['notes'] as String?,
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'] as String)
+          : null,
+      createdBy: json['createdBy'] as String?,
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.parse(json['updatedAt'] as String)
+          : null,
+      updatedBy: json['updatedBy'] as String?,
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'cartId': cartId,
+      'cart': cart?.toJson(),
+      'menuItemId': menuItemId,
+      'quantity': quantity,
+      'unitPrice': unitPrice,
+      'notes': notes,
+      'createdAt': createdAt?.toIso8601String(),
+      'createdBy': createdBy,
+      'updatedAt': updatedAt?.toIso8601String(),
+      'updatedBy': updatedBy,
+    };
   }
 
   @override

@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:uber_eats/core/models/address_dto.dart';
 import 'package:uber_eats/core/theme/app_theme.dart';
+import 'package:uber_eats/features/user/cart/presentation/bloc/cart_bloc.dart';
+import 'package:uber_eats/features/user/cart/presentation/bloc/cart_event.dart';
+import 'package:uber_eats/features/user/home/presentation/bloc/address_bloc.dart';
+import 'package:uber_eats/features/user/home/presentation/bloc/restaurant_bloc.dart';
 import 'package:uber_eats/features/user/home/presentation/bloc/user_home_bloc.dart';
 import 'package:uber_eats/features/user/home/presentation/tabs/change_address_sheet.dart';
 import 'package:uber_eats/features/user/home/presentation/tabs/delivery_tab_content.dart';
@@ -33,8 +39,15 @@ class _UserHomeState extends State<UserHome>
     _tabCtrl.addListener(() => setState(() {}));
 
     context.read<UserHomeBloc>()
-      ..add(LoadHomeEvent())
-      ..add(GetGeoCurrentAddressEvent());
+      ..add(GetGeoCurrentAddressEvent())
+      ..add(LoadPickupRestaurantsEvent())
+      ..add(LoadDineInRestaurantsEvent());
+
+    context.read<AddressBloc>().add(FetchUserAddressesEvent());
+    context.read<RestaurantBloc>().add(LoadRestaurants());
+    // context.read<UserHomeBloc>().add(LoadPickupRestaurantsEvent());
+
+    context.read<CartBloc>().add(CartStarted());
   }
 
   @override
@@ -90,7 +103,7 @@ class _UserHomeState extends State<UserHome>
             ListTile(
               leading: const Icon(Icons.shopping_cart),
               title: const Text("Orders"),
-              onTap: () {},
+              onTap: () => context.push("/orders"),
             ),
 
             ListTile(
@@ -130,7 +143,6 @@ class _UserHomeState extends State<UserHome>
             },
           ),
 
-          // ── Tab bodies ──────────────────────────────────────────────────────
           Expanded(
             child: TabBarView(
               controller: _tabCtrl,
@@ -215,7 +227,8 @@ class _HomeTabBar extends StatelessWidget {
                           buildWhen: (previous, current) =>
                               previous.userState != current.userState ||
                               previous.userCountry != current.userCountry ||
-                              previous.status != current.status || previous.userDistrict != current.userDistrict,
+                              previous.status != current.status ||
+                              previous.userDistrict != current.userDistrict,
                           builder: (context, state) {
                             String locationText = 'Locating...';
 
@@ -283,17 +296,44 @@ class _HomeTabBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 GestureDetector(
-                  onTap: () => showAddressSelectionSheet(context),
+                  onTap: () {
+                    final addresses =
+                        context.read<AddressBloc>().state.userAddresses ?? [];
+                    showAddressSelectionSheet(context, addresses);
+                  },
                   child: Row(
                     children: [
-                      Text(
-                        'Now • Moscow road',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                          color: isDark ? Colors.white70 : Colors.black54,
-                        ),
+                      BlocBuilder<AddressBloc, AddressState>(
+                        buildWhen: ((previous, current) =>
+                            previous.props != current.props),
+                        builder: (context, state) {
+                          String defaultText = 'Searching...';
+
+                          if (state.fetchStatus ==
+                              AddressSubmissionStatus.success) {
+                            final defaultAddress =
+                                state.userAddresses?.isDefault;
+
+                            if (defaultAddress == null) {
+                              defaultText = "Create address";
+                            } else {
+                              defaultText = defaultAddress.city;
+                            }
+                          } else {
+                            defaultText = "N/A";
+                          }
+
+                          return Text(
+                            'Now • $defaultText',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              color: isDark ? Colors.white70 : Colors.black54,
+                            ),
+                          );
+                        },
                       ),
+
                       const SizedBox(width: 2),
                       const Icon(
                         Icons.keyboard_arrow_down_rounded,
@@ -451,12 +491,12 @@ class _HomeTabBar extends StatelessWidget {
     );
   }
 
-  void showAddressSelectionSheet(BuildContext context) {
+  void showAddressSelectionSheet(BuildContext context, List<AddressDto> userAddress) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => const ChangeAddressSheet(),
+      builder: (context) => ChangeAddressSheet(savedAddresses: userAddress),
     );
   }
 }

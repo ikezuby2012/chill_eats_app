@@ -412,7 +412,7 @@ class _RestaurantCard extends StatelessWidget {
               ),
             ),
             // Uber One badge
-            if (restaurant.uberOnePartner)
+            if (restaurant.isCompanyPartner)
               Positioned(
                 top: 10, left: 10,
                 child: Container(

@@ -154,7 +154,7 @@ class HomeTab extends StatelessWidget {
                   ),
                 ),
               ),
-              SliverToBoxAdapter(child: BestChoiceRow()),
+              // SliverToBoxAdapter(child: BestChoiceRow()),
               const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
@@ -164,7 +164,7 @@ class HomeTab extends StatelessWidget {
                   ),
                 ),
               ),
-              SliverToBoxAdapter(child: FoodItemCarousel()),
+              // SliverToBoxAdapter(child: FoodItemCarousel()),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ),

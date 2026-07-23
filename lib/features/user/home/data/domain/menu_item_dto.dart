@@ -9,6 +9,7 @@ class MenuItemDto {
   final int     prepTimeMin;
   final bool    isAvailable;
   final bool    isPopular;
+  final int?    sortOrder;
 
   const MenuItemDto({
     required this.id,
@@ -21,6 +22,7 @@ class MenuItemDto {
     required this.prepTimeMin,
     required this.isAvailable,
     required this.isPopular,
+    this.sortOrder
   });
 
   factory MenuItemDto.fromJson(Map<String, dynamic> j) => MenuItemDto(
@@ -29,11 +31,12 @@ class MenuItemDto {
     description:   j['description'],
     price:         (j['price'] as num).toDouble(),
     discountPrice: j['discountPrice'] != null ? (j['discountPrice'] as num).toDouble() : null,
-    imageUrl:      j['imageUrl'],
+    imageUrl:      j['imageUrl'] ?? j['imageLink'] ?? "",
     calories:      j['calories'],
     prepTimeMin:   j['prepTimeMin'] ?? 15,
     isAvailable:   j['isAvailable'] ?? true,
     isPopular:     j['isPopular'] ?? false,
+    sortOrder:     j['sortOrder'] ?? 0
   );
 
   double get effectivePrice => discountPrice ?? price;

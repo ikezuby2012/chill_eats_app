@@ -191,7 +191,7 @@ class _FoodCardState extends State<_FoodCard>
                     Text(widget.item.rating.toStringAsFixed(1),
                         style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 11)),
                     const Spacer(),
-                    Text('\$${widget.item.price.toStringAsFixed(2)}',
+                    Text('₦${widget.item.price.toStringAsFixed(2)}',
                         style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 13)),
                   ]),
                   const SizedBox(height: 3),

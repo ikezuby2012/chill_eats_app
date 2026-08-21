@@ -1,7 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:uber_eats/core/api/api_response.dart';
 import 'package:uber_eats/core/utils/failure.dart';
 import 'package:uber_eats/features/user/cart/domain/entities/cart.dart';
 import 'package:uber_eats/features/user/cart/domain/repositories/cart_repository.dart';
@@ -114,13 +113,17 @@ class CartBloc extends Bloc<CartEvent, CartState> {
           );
         }
       },
-      (cart) => emit(
-        state.copyWith(
-          status: CartStatus.success,
-          userCartData: cart,
-          clearConflict: true,
-        ),
-      ),
+      (cart) {
+        emit(
+          state.copyWith(
+            status: CartStatus.success,
+            userCartData: cart,
+            clearConflict: true,
+          ),
+        );
+
+        add(CartStarted());
+      },
     );
   }
 
@@ -200,6 +203,8 @@ class CartBloc extends Bloc<CartEvent, CartState> {
         emit(
           state.copyWith(status: CartStatus.success, userCartData: updatedCart),
         );
+
+        add(CartStarted());
       },
     );
   }

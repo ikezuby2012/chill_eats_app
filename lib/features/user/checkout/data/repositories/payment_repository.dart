@@ -1,15 +1,17 @@
+import 'dart:convert';
+
 import 'package:dartz/dartz.dart';
 import 'package:uber_eats/core/api/api_client.dart';
 import 'package:uber_eats/core/api/api_response.dart';
 import 'package:uber_eats/core/utils/failure.dart';
 import 'package:uber_eats/features/user/checkout/data/entities/payment_confirmation_dto.dart';
+import 'package:uber_eats/features/user/checkout/data/entities/payment_dto.dart';
 import 'package:uber_eats/features/user/checkout/data/entities/payment_history_dto.dart';
 import 'package:uber_eats/features/user/checkout/data/entities/payment_intent_dto.dart';
 import 'package:uber_eats/features/user/checkout/data/entities/payment_method_dto.dart';
 
 abstract class PaymentRepository {
   Future<Either<Failure, PaymentIntentDto>> createIntent({
-    required String cartId,
     required String orderId,
     int gatewayId = 2,
   });
@@ -37,6 +39,8 @@ abstract class PaymentRepository {
     int page = 1,
     int pageSize = 20,
   });
+
+  Future<Either<Failure, PaymentDto>> getPaymentStatus({required String Id});
 }
 
 class PaymentRepositoryImpl implements PaymentRepository {
@@ -46,18 +50,20 @@ class PaymentRepositoryImpl implements PaymentRepository {
 
   @override
   Future<Either<Failure, PaymentIntentDto>> createIntent({
-    required String cartId,
     required String orderId,
     int gatewayId = 2,
   }) async {
     try {
       final result = await _api.postObject<PaymentIntentDto>(
         endpoint: '/payments/intent',
-        body: {'cartId': cartId, 'orderId': orderId, 'gatewayId': gatewayId},
+        body: {'orderId': orderId, 'gatewayId': gatewayId},
         fromJson: PaymentIntentDto.fromJson,
       );
+
+      print(result);
       return Right(result);
     } catch (e) {
+      print(e.toString());
       return Left(ServerFailure(e.toString()));
     }
   }
@@ -144,6 +150,21 @@ class PaymentRepositoryImpl implements PaymentRepository {
           'pageSize': pageSize.toString(),
         },
         fromJson: PaymentHistoryDto.fromJson,
+      );
+      return Right(result);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, PaymentDto>> getPaymentStatus({
+    required String Id,
+  }) async {
+    try {
+      final result = await _api.getObject<PaymentDto>(
+        endpoint: '/payments/$Id/status',
+        fromJson: PaymentDto.fromJson,
       );
       return Right(result);
     } catch (e) {

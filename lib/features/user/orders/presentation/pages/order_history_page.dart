@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uber_eats/core/theme/app_theme.dart';
 import 'package:uber_eats/core/utils/extension.dart';
+import 'package:uber_eats/features/user/orders/data/entities/order_step.dart';
 import 'package:uber_eats/features/user/orders/data/entities/order_summary_dto.dart';
 import 'package:uber_eats/features/user/orders/presentation/bloc/order_bloc.dart';
 import 'package:uber_eats/features/user/orders/presentation/widgets/empty_order_view.dart';
@@ -191,12 +192,30 @@ class _OrdersPageState extends State<OrdersPage>
     super.dispose();
   }
 
+  Future<void> _refreshOrders() async {
+    context.read<OrderBloc>().add(const GetAllOrderHistoryEvent());
+
+    // Wait until loading finishes
+    await context.read<OrderBloc>().stream.firstWhere(
+      (state) => state.status != OrderSubmissionStatus.loading,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return BlocConsumer<OrderBloc, OrderState>(
-      listener: (context, state) {},
+      listener: (context, state) {
+        if (state.status == OrderSubmissionStatus.success &&
+            state.orderHistory != null) {
+          final activeOrders = state.activeOrders;
+
+          for (final order in activeOrders) {
+            context.read<OrderBloc>().add(SubscribeOrderEvent(order.id));
+          }
+        }
+      },
       builder: (context, state) {
         if (state.status == OrderSubmissionStatus.loading) {
           return OrdersShimmerLoading(isDark: isDark);
@@ -298,53 +317,112 @@ class _OrdersPageState extends State<OrdersPage>
                 Expanded(
                   child: TabBarView(
                     controller: _tabCtrl,
-                    physics: const NeverScrollableScrollPhysics(),
+                    physics: const AlwaysScrollableScrollPhysics(),
                     children: [
                       // ── Active tab ─────────────────────────────────────────
-                      ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                        children: [
-                          if (unpaid.isNotEmpty) ...[
-                            const Text(
-                              'Action Required',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.orange,
+                      RefreshIndicator(
+                        color: _green,
+                        backgroundColor: _card,
+                        onRefresh: _refreshOrders,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                          children: [
+                            if (unpaid.isNotEmpty) ...[
+                              const Text(
+                                'Action Required',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.orange,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            ...unpaid.map(
-                              (order) => _ActiveOrderCard(order: order),
-                            ),
-                            const SizedBox(height: 16),
-                          ],
+                              const SizedBox(height: 8),
+                              ...unpaid.map(
+                                (order) => _ActiveOrderCard(order: order),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
 
-                          // Active orders header
-                          if (active.isNotEmpty) ...[
-                            const Text(
-                              'Active Orders',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: _textPri,
+                            // Active orders header
+                            if (active.isNotEmpty) ...[
+                              const Text(
+                                'Active Orders',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: _textPri,
+                                ),
                               ),
+                              const SizedBox(height: 12),
+
+                              ...active.map(
+                                (order) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                  child: _ActiveOrderCard(order: order),
+                                ),
+                              ),
+
+                              const SizedBox(height: 8),
+                            ],
+
+                            // Past orders header
+                            Row(
+                              children: [
+                                const Text(
+                                  'Past Orders',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: _textPri,
+                                  ),
+                                ),
+                                const Spacer(),
+                                GestureDetector(
+                                  onTap: () => _tabCtrl.animateTo(1),
+                                  child: const Row(
+                                    children: [
+                                      Text(
+                                        'View all',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: _green,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      SizedBox(width: 2),
+                                      Icon(
+                                        Icons.chevron_right,
+                                        color: _green,
+                                        size: 16,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
+
                             const SizedBox(height: 12),
 
-                            ...active.map(
+                            ...past.map(
                               (order) => Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
-                                child: _ActiveOrderCard(order: order),
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: _PastOrderCard(order: order),
                               ),
                             ),
-
-                            const SizedBox(height: 8),
                           ],
+                        ),
+                      ),
 
-                          // Past orders header
-                          Row(
-                            children: [
+                      // ── Past tab ────────────────────────────────────────────
+                      RefreshIndicator(
+                        onRefresh: _refreshOrders,
+                        color: _green,
+                        backgroundColor: _card,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                          children: [
+                            if (past.isNotEmpty) ...[
                               const Text(
                                 'Past Orders',
                                 style: TextStyle(
@@ -353,62 +431,16 @@ class _OrdersPageState extends State<OrdersPage>
                                   color: _textPri,
                                 ),
                               ),
-                              const Spacer(),
-                              GestureDetector(
-                                onTap: () => _tabCtrl.animateTo(1),
-                                child: const Row(
-                                  children: [
-                                    Text(
-                                      'View all',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: _green,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    SizedBox(width: 2),
-                                    Icon(
-                                      Icons.chevron_right,
-                                      color: _green,
-                                      size: 16,
-                                    ),
-                                  ],
+                              const SizedBox(height: 12),
+                              ...past.map(
+                                (order) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: _PastOrderCard(order: order),
                                 ),
                               ),
                             ],
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          ..._pastOrders.map(
-                            (order) => Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: _PastOrderCard(order: order),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // ── Past tab ────────────────────────────────────────────
-                      ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                        children: [
-                          const Text(
-                            'Past Orders',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: _textPri,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          ..._pastOrders.map(
-                            (order) => Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: _PastOrderCard(order: order),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -535,7 +567,6 @@ class _TabBar extends StatelessWidget {
 // ════════════════════════════════════════════════════════════════════════════
 
 class _ActiveOrderCard extends StatelessWidget {
-  // final ActiveOrder order;
   final OrderSummaryDto order;
 
   static const _card = Color(0xFF1A1A1A);
@@ -543,22 +574,60 @@ class _ActiveOrderCard extends StatelessWidget {
   static const _green = Color(0xFF4CAF50);
   static const _amber = Color(0xFFFFB74D);
   static const _amberBg = Color(0xFF2C2210);
+  static const _blue = Color(0xFF60A5FA);
+  static const _blueBg = Color(0xFF101F33);
+  static const _red = Color(0xFFEF4444);
+  static const _redBg = Color(0xFF2C1010);
   static const _textPri = Colors.white;
   static const _textSec = Color(0xFF888888);
 
   const _ActiveOrderCard({required this.order});
 
+  // 1. Payment Needed / Unpaid States
   bool get _isAwaitingPayment =>
-      order.status == 'awaiting_payment' || order.statusId == 1;
+      order.status.toLowerCase() == 'awaiting_payment' || order.statusId == 1;
+
+  bool get _isPaymentFailed =>
+      order.status.toLowerCase() == 'payment_failed' ||
+      order.status.toLowerCase() == 'failed';
+
+  bool get _needsPayment => _isAwaitingPayment || _isPaymentFailed;
+
+  // 2. Paid, waiting for restaurant acceptance
+  bool get _isPendingRestaurantAcceptance =>
+      order.status.toLowerCase() == 'pending' ||
+      order.status.toLowerCase() == 'placed';
 
   @override
   Widget build(BuildContext context) {
+    // Determine status color
+    final Color statusColor;
+    final String statusText;
+
+    if (_isPaymentFailed) {
+      statusColor = _red;
+      statusText = 'Payment Failed';
+    } else if (_isAwaitingPayment) {
+      statusColor = _amber;
+      statusText = 'Awaiting Payment';
+    } else if (_isPendingRestaurantAcceptance) {
+      statusColor = _blue;
+      statusText = 'Waiting on Restaurant';
+    } else {
+      statusColor = _green;
+      statusText = order.status;
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: _card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: _isAwaitingPayment ? _amber.withOpacity(0.4) : _border,
+          color: _needsPayment
+              ? statusColor.withOpacity(0.4)
+              : (_isPendingRestaurantAcceptance
+                    ? _blue.withOpacity(0.3)
+                    : _border),
         ),
       ),
       child: Column(
@@ -568,7 +637,6 @@ class _ActiveOrderCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
             child: Row(
               children: [
-                // Restaurant logo
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: order.restaurantImgLink.isNotNullOrEmpty
@@ -585,7 +653,6 @@ class _ActiveOrderCard extends StatelessWidget {
 
                 const SizedBox(width: 12),
 
-                // Name + order# + status badge
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -612,19 +679,17 @@ class _ActiveOrderCard extends StatelessWidget {
                             width: 8,
                             height: 8,
                             decoration: BoxDecoration(
-                              color: _isAwaitingPayment ? _amber : _green,
+                              color: statusColor,
                               shape: BoxShape.circle,
                             ),
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            _isAwaitingPayment
-                                ? 'Awaiting Payment'
-                                : order.status,
+                            statusText.replaceAll("_", " "),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: _isAwaitingPayment ? _amber : _green,
+                              color: statusColor,
                             ),
                           ),
                         ],
@@ -633,8 +698,8 @@ class _ActiveOrderCard extends StatelessWidget {
                   ),
                 ),
 
-                // Dynamic Top-Right Widget: ETA (if active) OR Total Price (if unpaid)
-                if (!_isAwaitingPayment)
+                // Active orders ETA (only when order is accepted/active)
+                if (!_needsPayment && !_isPendingRestaurantAcceptance)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -656,43 +721,82 @@ class _ActiveOrderCard extends StatelessWidget {
             ),
           ),
 
-          // ── Middle Content: Stepper vs Unpaid Warning Box ───────────────
-          if (!_isAwaitingPayment) ...[
-            // Progress stepper for paid orders
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: _OrderStepper(
-                steps: order.timeline,
-                activeStep: 1, //order.activeStep,
-              ),
-            ),
-          ] else ...[
-            // Information alert box for unpaid orders
+          // ── Middle Banner: Payment Actions vs Restaurant Acceptance vs Stepper ──
+          if (_needsPayment) ...[
             Container(
               width: double.infinity,
               margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _amberBg,
+                color: _isPaymentFailed ? _redBg : _amberBg,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: _amber.withOpacity(0.2)),
+                border: Border.all(color: statusColor.withOpacity(0.3)),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.info_outline, size: 18, color: _amber),
-                  SizedBox(width: 8),
+                  Icon(
+                    _isPaymentFailed ? Icons.error_outline : Icons.info_outline,
+                    size: 18,
+                    color: statusColor,
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Payment is required before the restaurant can start preparing your order.',
+                      _isPaymentFailed
+                          ? 'Your payment failed. Tap below to retry payment.'
+                          : 'Payment is required to place your order with the restaurant.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFFFFE0B2),
+                        color: _isPaymentFailed
+                            ? const Color(0xFFFECDD3)
+                            : const Color(0xFFFFE0B2),
                         height: 1.3,
                       ),
                     ),
                   ),
                 ],
               ),
+            ),
+          ] else if (_isPendingRestaurantAcceptance) ...[
+            // 🔵 Info banner for Pending restaurant acceptance
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _blueBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _blue.withOpacity(0.3)),
+              ),
+              child: const Row(
+                children: [
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _blue,
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Payment received! Waiting for restaurant to accept your request...',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFFBFDBFE),
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            // Stepper for accepted/in-progress orders
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: _OrderStepper(status: order.status),
             ),
           ],
 
@@ -733,11 +837,12 @@ class _ActiveOrderCard extends StatelessWidget {
           // ── Bottom Action Button ────────────────────────────────────────
           GestureDetector(
             onTap: () {
-              if (_isAwaitingPayment) {
-                // TODO: Route to checkout/payment page using order.id or order.orderCode
+              if (_needsPayment) {
                 context.push('/checkout/payment/${order.id}');
+              }
+              if (_isPendingRestaurantAcceptance) {
               } else {
-                // TODO: Route to map tracking view
+                context.push('/track-order/${order.id}');
               }
             },
             child: Container(
@@ -745,31 +850,49 @@ class _ActiveOrderCard extends StatelessWidget {
               margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               padding: const EdgeInsets.symmetric(vertical: 13),
               decoration: BoxDecoration(
-                color: _isAwaitingPayment ? _amber : const Color(0xFF0D2B0D),
+                color: _needsPayment
+                    ? statusColor
+                    : (_isPendingRestaurantAcceptance
+                          ? _blue.withOpacity(0.15)
+                          : const Color(0xFF0D2B0D)),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: _isAwaitingPayment ? _amber : _green.withOpacity(0.3),
+                  color: _needsPayment
+                      ? statusColor
+                      : (_isPendingRestaurantAcceptance
+                            ? _blue.withOpacity(0.4)
+                            : _green.withOpacity(0.3)),
                 ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    _isAwaitingPayment
+                    _needsPayment
                         ? Icons.payment_outlined
-                        : Icons.location_on_outlined,
+                        : (_isPendingRestaurantAcceptance
+                              ? Icons.hourglass_top_rounded
+                              : Icons.location_on_outlined),
                     size: 18,
-                    color: _isAwaitingPayment ? Colors.black : _green,
+                    color: _needsPayment
+                        ? Colors.black
+                        : (_isPendingRestaurantAcceptance ? _blue : _green),
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    _isAwaitingPayment
-                        ? 'Complete Payment'
-                        : 'Track order on map',
+                    _isPaymentFailed
+                        ? 'Retry Payment'
+                        : (_isAwaitingPayment
+                              ? 'Complete Payment'
+                              : (_isPendingRestaurantAcceptance
+                                    ? 'View Order Status'
+                                    : 'Track order on map')),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: _isAwaitingPayment ? Colors.black : _green,
+                      color: _needsPayment
+                          ? Colors.black
+                          : (_isPendingRestaurantAcceptance ? _blue : _green),
                     ),
                   ),
                 ],
@@ -794,80 +917,107 @@ class _ActiveOrderCard extends StatelessWidget {
 
 // ── Order progress stepper ─────────────────────────────────────────────────────
 class _OrderStepper extends StatelessWidget {
-  final List<StepTime> steps;
-  final int activeStep;
+  final String status;
 
   static const _green = Color(0xFF4CAF50);
   static const _grey = Color(0xFF3A3A3A);
   static const _textSec = Color(0xFF888888);
   static const _textPri = Colors.white;
 
-  const _OrderStepper({required this.steps, required this.activeStep});
+  const _OrderStepper({required this.status});
 
   @override
   Widget build(BuildContext context) {
+    final currentStep = _getStepIndex(status);
+
+    final steps = const [
+      OrderStep(label: 'Accepted', icon: Icons.restaurant_outlined),
+      OrderStep(label: 'Preparing', icon: Icons.lunch_dining_outlined),
+      OrderStep(label: 'Ready for pickup', icon: Icons.shopping_bag_outlined),
+      OrderStep(label: 'In transit', icon: Icons.delivery_dining_outlined),
+      OrderStep(label: 'Delivered', icon: Icons.check_rounded),
+    ];
+
     return Row(
       children: List.generate(steps.length * 2 - 1, (idx) {
         if (idx.isOdd) {
-          // Connector line between steps
           final lineStep = idx ~/ 2;
-          final filled = lineStep < activeStep;
+
+          final filled = lineStep < currentStep;
+
           return Expanded(
             child: Container(height: 2, color: filled ? _green : _grey),
           );
         }
-        final step = idx ~/ 2;
-        final done = step <= activeStep;
-        final active = step == activeStep;
 
-        // Step icon
-        IconData icon = switch (step) {
-          0 => Icons.restaurant_outlined,
-          1 => Icons.lunch_dining_outlined,
-          2 => Icons.delivery_dining_outlined,
-          _ => Icons.check_rounded,
-        };
+        final stepIndex = idx ~/ 2;
+
+        final completed = stepIndex <= currentStep;
+        final active = stepIndex == currentStep;
+
+        final step = steps[stepIndex];
 
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Circle node
             Container(
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: done ? _green : _grey,
+                color: completed ? _green : _grey,
                 shape: BoxShape.circle,
                 border: active
                     ? Border.all(color: _green.withOpacity(0.4), width: 3)
                     : null,
               ),
               child: Icon(
-                icon,
+                step.icon,
                 size: 16,
-                color: done ? Colors.white : _textSec,
+                color: completed ? Colors.white : _textSec,
               ),
             ),
+
             const SizedBox(height: 5),
+
             Text(
-              steps[step].label,
+              step.label,
               style: TextStyle(
                 fontSize: 10,
-                color: done ? _textPri : _textSec,
-                fontWeight: done ? FontWeight.w600 : FontWeight.normal,
+                color: completed ? _textPri : _textSec,
+                fontWeight: completed ? FontWeight.w600 : FontWeight.normal,
               ),
               textAlign: TextAlign.center,
             ),
-            if (steps[step].time != null)
-              Text(
-                steps[step].time!,
-                style: const TextStyle(fontSize: 9, color: _textSec),
-                textAlign: TextAlign.center,
-              ),
           ],
         );
       }),
     );
+  }
+
+  int _getStepIndex(String status) {
+    switch (status.toLowerCase()) {
+      case 'accepted':
+        return 0;
+
+      case 'preparing':
+        return 1;
+
+      case 'ready_for_pickup':
+      case 'ready-for-pickup':
+      case 'ready for pickup':
+        return 2;
+
+      case 'in_transit':
+      case 'in-transit':
+      case 'in transit':
+        return 3;
+
+      case 'delivered':
+        return 4;
+
+      default:
+        return 0;
+    }
   }
 }
 
@@ -876,33 +1026,42 @@ class _OrderStepper extends StatelessWidget {
 // ════════════════════════════════════════════════════════════════════════════
 
 class _PastOrderCard extends StatelessWidget {
-  final PastOrder order;
-
-  static const _card = Color(0xFF1A1A1A);
-  static const _border = Color(0xFF2A2A2A);
-  static const _green = Color(0xFF4CAF50);
-  static const _textPri = Colors.white;
-  static const _textSec = Color(0xFF888888);
+  final OrderSummaryDto order;
 
   const _PastOrderCard({required this.order});
 
+  bool get _isCancelled =>
+      order.status.toLowerCase() == 'cancelled' ||
+      order.status.toLowerCase() == 'canceled';
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.textWhite : AppColors.textDark;
+    final textSecondary = AppColors.textGrey;
+
+    // Status styling
+    final statusColor = _isCancelled ? AppColors.error : AppColors.success;
+    final statusLabel = _isCancelled ? 'Cancelled' : 'Delivered';
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: cardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         children: [
-          // Logo
+          // Restaurant Logo
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: order.restaurantLogoUrl != null
+            child: order.restaurantImgLink.isNotNullOrEmpty
                 ? CachedNetworkImage(
-                    imageUrl: order.restaurantLogoUrl!,
+                    imageUrl: order.restaurantImgLink!,
                     width: 56,
                     height: 56,
                     fit: BoxFit.cover,
@@ -914,62 +1073,69 @@ class _PastOrderCard extends StatelessWidget {
 
           const SizedBox(width: 12),
 
-          // Name + order# + delivered
+          // Name + Order Code + Status / Date
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   order.restaurantName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: _textPri,
+                    color: textPrimary,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Order ${order.orderNumber}',
-                  style: const TextStyle(fontSize: 12, color: _textSec),
+                  'Order ${order.orderCode}',
+                  style: TextStyle(fontSize: 12, color: textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Text(
-                      'Delivered',
+                    Text(
+                      statusLabel,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: _green,
+                        color: statusColor,
                       ),
                     ),
-                    const Text(
-                      '  •  ',
-                      style: TextStyle(fontSize: 12, color: _textSec),
-                    ),
-                    Text(
-                      order.deliveredAt,
-                      style: const TextStyle(fontSize: 12, color: _textSec),
-                    ),
+                    if (order.createdAt != null) ...[
+                      Text(
+                        '  •  ',
+                        style: TextStyle(fontSize: 12, color: textSecondary),
+                      ),
+                      Text(
+                        order.createdAt.readableDate,
+                        // Or formatted date string
+                        style: TextStyle(fontSize: 12, color: textSecondary),
+                      ),
+                    ],
                   ],
                 ),
               ],
             ),
           ),
 
-          // Total + chevron
+          const SizedBox(width: 8),
+
+          // Total + Chevron
           Row(
             children: [
               Text(
                 '₦${_fmt(order.total)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: _textPri,
+                  color: textPrimary,
                 ),
               ),
               const SizedBox(width: 2),
-              const Icon(Icons.chevron_right, size: 18, color: _textSec),
+              Icon(Icons.chevron_right, size: 18, color: textSecondary),
             ],
           ),
         ],

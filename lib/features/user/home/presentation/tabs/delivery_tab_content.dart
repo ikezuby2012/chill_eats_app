@@ -4,14 +4,18 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:uber_eats/core/theme/app_theme.dart';
 import 'package:uber_eats/core/utils/UIStateStatus.dart';
 import 'package:uber_eats/features/home/domain/entities/food_entity.dart';
 import 'package:uber_eats/features/home/presentation/widgets/best_choice_row.dart';
 import 'package:uber_eats/features/home/presentation/widgets/food_carousel_card.dart';
 import 'package:uber_eats/features/home/presentation/widgets/food_item_carousel.dart';
+import 'package:uber_eats/features/user/home/data/controller/favorites_controller.dart';
+import 'package:uber_eats/features/user/home/data/entities/favourite_restaurant.dart';
 import 'package:uber_eats/features/user/home/presentation/bloc/restaurant_bloc.dart';
 import 'package:uber_eats/features/user/home/presentation/bloc/restaurant_state.dart';
+import 'package:uber_eats/features/user/home/presentation/pages/favorites_page.dart';
 import 'package:uber_eats/features/user/home/presentation/widget/delivery_tab_loading_widget.dart';
 
 class DeliveryTabContent extends StatefulWidget {
@@ -108,13 +112,9 @@ class _DeliveryTabContentState extends State<DeliveryTabContent> {
     ),
   ];
 
-
-  static const _AfricaCuisine = [
-
-  ];
+  static const _AfricaCuisine = [];
 
   static const _sweetTreats = [
-
     _RestaurantCard(
       Id: "",
       name: 'Ice Cream Bar',
@@ -126,7 +126,6 @@ class _DeliveryTabContentState extends State<DeliveryTabContent> {
       imgUrl:
           'https://images.unsplash.com/photo-1488900128323-21503983a07e?w=300',
     ),
-
   ];
 
   static const _pickUpFree = [
@@ -301,7 +300,7 @@ class _DeliveryTabContentState extends State<DeliveryTabContent> {
                           (e) => _OfferCard(
                             menuId: e.menuItemId,
                             name: e.menuItemName,
-                            discount: "None",
+                            discount: "New",
                             imgUrl: e.menuItemImage ?? "",
                             minOrder: e.deliveryFee,
                           ),
@@ -964,127 +963,159 @@ class _SmallRestaurantCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => context.push('/restaurant/${item.Id}'),
-      child: SizedBox(
-        width: width,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Image
-            Stack(
+    return Consumer<FavoritesController>(
+      builder: (context, favorites, _) {
+        final isFavorite = favorites.isRestaurantFavorite(item.Id);
+
+        return GestureDetector(
+          onTap: () => context.push('/restaurant/${item.Id}'),
+          child: SizedBox(
+            width: width,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: CachedNetworkImage(
-                    imageUrl: item.imgUrl,
-                    width: width,
-                    height: 140,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Container(
-                      width: width,
-                      height: 140,
-                      color: AppColors.darkCard,
-                      child: const Icon(
-                        Icons.restaurant,
+                // Image
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: CachedNetworkImage(
+                        imageUrl: item.imgUrl,
+                        width: width,
+                        height: 140,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => Container(
+                          width: width,
+                          height: 140,
+                          color: AppColors.darkCard,
+                          child: const Icon(
+                            Icons.restaurant,
+                            color: AppColors.textGrey,
+                            size: 32,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Delivery fee badge
+                    Positioned(
+                      bottom: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              item.deliveryFee == 'Free' ||
+                                  item.deliveryFee.contains('free')
+                              ? AppColors.primary
+                              : Colors.black.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          item.deliveryFee,
+                          style: TextStyle(
+                            color:
+                                item.deliveryFee == 'Free' ||
+                                    item.deliveryFee.contains('free')
+                                ? Colors.black
+                                : Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Heart
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: GestureDetector(
+                        onTap: () async => await favorites.toggleRestaurant(
+                          FavouriteRestaurant(
+                            id: item.Id,
+                            name: item.name,
+                            cuisine: "",
+                            imageUrl: item.imgUrl,
+                            logoUrl: "",
+                            rating: item.rating,
+                            deliveryTime: item.deliveryTime,
+                            deliveryFee: item.deliveryFee,
+                            distance: "",
+                            isOpen: true,
+                          ),
+                        ),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.45),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isFavorite ? Icons.favorite : Icons.favorite_border,
+                            color: isFavorite ? Colors.red : Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  item.name,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
+                      color: Colors.amber,
+                      size: 13,
+                    ),
+                    Text(
+                      ' ${item.rating} (${item.reviewCount}+)',
+                      style: const TextStyle(
+                        fontSize: 11,
                         color: AppColors.textGrey,
-                        size: 32,
                       ),
                     ),
-                  ),
-                ),
-                // Delivery fee badge
-                Positioned(
-                  bottom: 8,
-                  left: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
+                    const Text(
+                      ' · ',
+                      style: TextStyle(color: AppColors.textGrey),
                     ),
-                    decoration: BoxDecoration(
-                      color:
-                          item.deliveryFee == 'Free' ||
-                              item.deliveryFee.contains('free')
-                          ? AppColors.primary
-                          : Colors.black.withOpacity(0.7),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      item.deliveryFee,
-                      style: TextStyle(
-                        color:
-                            item.deliveryFee == 'Free' ||
-                                item.deliveryFee.contains('free')
-                            ? Colors.black
-                            : Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
+                    Text(
+                      item.deliveryTime,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textGrey,
                       ),
                     ),
-                  ),
+                  ],
                 ),
-                // Heart
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.45),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.favorite_border,
-                      color: Colors.white,
-                      size: 14,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              item.name,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-                color: isDark ? Colors.white : Colors.black87,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                const Icon(Icons.star_rounded, color: Colors.amber, size: 13),
                 Text(
-                  ' ${item.rating} (${item.reviewCount}+)',
+                  item.tags,
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.textGrey,
                   ),
-                ),
-                const Text(' · ', style: TextStyle(color: AppColors.textGrey)),
-                Text(
-                  item.deliveryTime,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textGrey,
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
-            Text(
-              item.tags,
-              style: const TextStyle(fontSize: 11, color: AppColors.textGrey),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1215,7 +1246,6 @@ class _OffersStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final textColor = isDark ? Colors.white : Colors.black87;
     final subTextColor = isDark ? Colors.white54 : AppColors.textGrey;
-    final cardBg = isDark ? AppColors.darkCard : Colors.grey.shade100;
 
     switch (status) {
       case UIStateStatus.success:
@@ -1390,135 +1420,161 @@ class _PopularCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap:  () => context.push('/restaurant/${item.Id}'),
-      child: SizedBox(
-        width: width,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Large banner image
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: CachedNetworkImage(
-                    imageUrl: item.imgUrl,
-                    width: width,
-                    height: 140,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Container(
+    return Consumer<FavoritesController>(builder: (context, favorites, _) {
+      final isFavorite = favorites.isRestaurantFavorite(item.Id);
+      return  GestureDetector(
+        onTap: () => context.push('/restaurant/${item.Id}'),
+        child: SizedBox(
+          width: width,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Large banner image
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: CachedNetworkImage(
+                      imageUrl: item.imgUrl,
                       width: width,
                       height: 140,
-                      color: AppColors.darkCard,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) => Container(
+                        width: width,
+                        height: 140,
+                        color: AppColors.darkCard,
+                      ),
                     ),
                   ),
-                ),
-                // AD badge
-                if (item.isAd)
+                  // AD badge
+                  if (item.isAd)
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.65),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'Ad',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Discount badge
+                  if (item.discount != null)
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          item.discount!,
+                          style: const TextStyle(
+                            color: Colors.black,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Heart
                   Positioned(
-                    top: 10,
-                    left: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.65),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        'Ad',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
+                    bottom: 8,
+                    right: 8,
+                    child: GestureDetector(
+                      onTap: () async {
+                        await favorites.toggleRestaurant(
+                          FavouriteRestaurant(
+                            id: item.Id,
+                            name: item.name,
+                            cuisine: "",
+                            imageUrl: item.imgUrl,
+                            logoUrl: item.logoUrl,
+                            rating: item.rating,
+                            deliveryTime: item.deliveryTime,
+                            deliveryFee: "",
+                            distance: "",
+                            isOpen: true,
+                          ),
+                        );
+                      },
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.45),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          isFavorite
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          color: isFavorite ? Colors.red : Colors.white,
+                          size: 14,
                         ),
                       ),
                     ),
                   ),
-                // Discount badge
-                if (item.discount != null)
-                  Positioned(
-                    top: 10,
-                    right: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: isDark ? Colors.white : Colors.black87,
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        item.discount!,
-                        style: const TextStyle(
-                          color: Colors.black,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                // Heart
-                Positioned(
-                  bottom: 8,
-                  right: 8,
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.45),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.favorite_border,
-                      color: Colors.white,
-                      size: 14,
+                  const Icon(Icons.star_rounded, color: Colors.amber, size: 14),
+                  Text(
+                    ' ${item.rating}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                      color: Colors.amber,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    item.name,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const Icon(Icons.star_rounded, color: Colors.amber, size: 14),
-                Text(
-                  ' ${item.rating}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                    color: Colors.amber,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${item.tags} • ${item.deliveryTime}',
-              style: const TextStyle(fontSize: 12, color: AppColors.textGrey),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${item.tags} • ${item.deliveryTime}',
+                style: const TextStyle(fontSize: 12, color: AppColors.textGrey),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
+
+
   }
 }
 

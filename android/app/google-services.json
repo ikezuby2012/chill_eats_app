@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "187023539736",
+    "project_id": "chill-eats-5d4f2",
+    "storage_bucket": "chill-eats-5d4f2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:187023539736:android:c2c6cae6cfd35bd3010d6d",
+        "android_client_info": {
+          "package_name": "com.example.uber_eats"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "187023539736-1rsvdbi08okv86vo10dmnhbirs2d1v0u.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDoX3LE5Uo2rGA1eo6cH6lIt9ZqpFdkxC8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "187023539736-1rsvdbi08okv86vo10dmnhbirs2d1v0u.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

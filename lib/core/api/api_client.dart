@@ -7,7 +7,8 @@ import 'package:uber_eats/core/api/api_response.dart';
 import 'package:uber_eats/core/constants/exceptions.dart';
 
 const _IsProduction = false;
-const _localUrl = "http://192.168.0.118:5000/api/v1"; //"http://10.10.10.209:5000/api/v1";  : 192.168.43.134 192.168.0.118:   192.168.43.134
+const _localUrl =
+    "http://192.168.0.118:5000/api/v1"; //"http://10.10.10.209:5000/api/v1";  : 192.168.43.134 192.168.0.118:   192.168.43.134
 const _prodUrl = "";
 const _tokenKey = 'access_token';
 const _refreshKey = 'refresh_token';
@@ -18,23 +19,20 @@ class ApiClient {
 
   final FlutterSecureStorage _storage;
 
-  ApiClient({
-    FlutterSecureStorage? storage,
-  })  : _storage = storage ?? const FlutterSecureStorage(),
-        dio = Dio(
-          BaseOptions(
-            baseUrl: _baseUrl,
-            connectTimeout: const Duration(seconds: 60),
-            receiveTimeout: const Duration(seconds: 120),
-            headers: {
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-            },
-          ),
-        ) {
-    dio.interceptors.add(
-      _AuthInterceptor(_storage, dio),
-    );
+  ApiClient({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage(),
+      dio = Dio(
+        BaseOptions(
+          baseUrl: _baseUrl,
+          connectTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 120),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+        ),
+      ) {
+    dio.interceptors.add(_AuthInterceptor(_storage, dio));
   }
 
   Future<List<T>> getList<T>({
@@ -43,7 +41,7 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
   }) async {
     final envelope = await _request(
-          () => dio.get<Map<String, dynamic>>(
+      () => dio.get<Map<String, dynamic>>(
         endpoint,
         queryParameters: queryParameters,
       ),
@@ -51,9 +49,7 @@ class ApiClient {
 
     final data = envelope["data"] as List;
 
-    return data
-        .map((e) => fromJson(e as Map<String, dynamic>))
-        .toList();
+    return data.map((e) => fromJson(e as Map<String, dynamic>)).toList();
   }
 
   //-------------------- GET OBJECT --------------------
@@ -64,15 +60,13 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
   }) async {
     final envelope = await _request(
-          () => dio.get<Map<String, dynamic>>(
+      () => dio.get<Map<String, dynamic>>(
         endpoint,
         queryParameters: queryParameters,
       ),
     );
 
-    return fromJson(
-      envelope["data"] as Map<String, dynamic>,
-    );
+    return fromJson(envelope["data"] as Map<String, dynamic>);
   }
 
   Future<PaginatedData<T>> getPaged<T>({
@@ -81,7 +75,7 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
   }) async {
     final envelope = await _request(
-          () => dio.get<Map<String, dynamic>>(
+      () => dio.get<Map<String, dynamic>>(
         endpoint,
         queryParameters: queryParameters,
       ),
@@ -101,15 +95,10 @@ class ApiClient {
     required T Function(Map<String, dynamic>) fromJson,
   }) async {
     final envelope = await _request(
-          () => dio.post<Map<String, dynamic>>(
-        endpoint,
-        data: body,
-      ),
+      () => dio.post<Map<String, dynamic>>(endpoint, data: body),
     );
 
-    return fromJson(
-      envelope["data"] as Map<String, dynamic>,
-    );
+    return fromJson(envelope["data"] as Map<String, dynamic>);
   }
 
   //-------------------- PUT --------------------
@@ -120,15 +109,10 @@ class ApiClient {
     required T Function(Map<String, dynamic>) fromJson,
   }) async {
     final envelope = await _request(
-          () => dio.put<Map<String, dynamic>>(
-        endpoint,
-        data: body,
-      ),
+      () => dio.put<Map<String, dynamic>>(endpoint, data: body),
     );
 
-    return fromJson(
-      envelope["data"] as Map<String, dynamic>,
-    );
+    return fromJson(envelope["data"] as Map<String, dynamic>);
   }
 
   //-------------------- PATCH --------------------
@@ -139,56 +123,45 @@ class ApiClient {
     required T Function(Map<String, dynamic>) fromJson,
   }) async {
     final envelope = await _request(
-          () => dio.patch<Map<String, dynamic>>(
-        endpoint,
-        data: body,
-      ),
+      () => dio.patch<Map<String, dynamic>>(endpoint, data: body),
     );
 
-    return fromJson(
-      envelope["data"] as Map<String, dynamic>,
-    );
+    return fromJson(envelope["data"] as Map<String, dynamic>);
   }
 
   //-------------------- DELETE --------------------
 
-  Future<void> delete({
-    required String endpoint,
-  }) async {
-    await _request(
-          () => dio.delete<Map<String, dynamic>>(endpoint),
-    );
+  Future<void> delete({required String endpoint}) async {
+    await _request(() => dio.delete<Map<String, dynamic>>(endpoint));
   }
 
   Future<T> deleteObject<T>({
     required String endpoint,
     required T Function(Map<String, dynamic>) fromJson,
     Map<String, dynamic>? queryParameters,
+    Map<String, dynamic>? body,
   }) async {
     final envelope = await _request(
-          () => dio.delete<Map<String, dynamic>>(
+      () => dio.delete<Map<String, dynamic>>(
         endpoint,
         queryParameters: queryParameters,
+        data: body,
       ),
     );
 
-    return fromJson(
-      envelope["data"] as Map<String, dynamic>,
-    );
+    return fromJson(envelope["data"] as Map<String, dynamic>);
   }
 
   //------------------------------------------------------
 
   Future<Map<String, dynamic>> _request(
-      Future<Response<Map<String, dynamic>>> Function() request,
-      ) async {
+    Future<Response<Map<String, dynamic>>> Function() request,
+  ) async {
     try {
       final response = await request();
 
       if (response.data == null) {
-        throw const ApiException(
-          message: "Empty response from server.",
-        );
+        throw const ApiException(message: "Empty response from server.");
       }
 
       return response.data!;
@@ -222,34 +195,22 @@ class ApiClient {
 
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
-        return const ApiException(
-          message: "Connection timeout.",
-        );
+        return const ApiException(message: "Connection timeout.");
 
       case DioExceptionType.sendTimeout:
-        return const ApiException(
-          message: "Send timeout.",
-        );
+        return const ApiException(message: "Send timeout.");
 
       case DioExceptionType.receiveTimeout:
-        return const ApiException(
-          message: "Receive timeout.",
-        );
+        return const ApiException(message: "Receive timeout.");
 
       case DioExceptionType.connectionError:
-        return const ApiException(
-          message: "No internet connection.",
-        );
+        return const ApiException(message: "No internet connection.");
 
       case DioExceptionType.cancel:
-        return const ApiException(
-          message: "Request cancelled.",
-        );
+        return const ApiException(message: "Request cancelled.");
 
       default:
-        return ApiException(
-          message: e.message ?? "Unexpected error.",
-        );
+        return ApiException(message: e.message ?? "Unexpected error.");
     }
   }
 }
@@ -262,9 +223,9 @@ class _AuthInterceptor extends QueuedInterceptorsWrapper {
 
   @override
   Future<void> onRequest(
-      RequestOptions options,
-      RequestInterceptorHandler handler,
-      ) async {
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     final token = await _storage.read(key: _tokenKey);
 
     if (token != null) {

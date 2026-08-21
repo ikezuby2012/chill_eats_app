@@ -25,6 +25,7 @@ class AppColors {
   static const Color textDark = Color(0xFF111111);
   static const Color textGrey = Color(0xFF9CA3AF);
   static const Color textGreyLight = Color(0xFF6B7280);
+  static const Color textGreyDark  = Color(0xFF9CA3AF);
   static const Color textDisabled = Color(0xFFAAAAAA);
 
   // Semantic

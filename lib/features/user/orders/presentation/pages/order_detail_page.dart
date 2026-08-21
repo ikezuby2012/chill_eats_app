@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:uber_eats/core/constants/app_constants.dart';
 import 'package:uber_eats/core/theme/app_theme.dart';
 import 'package:uber_eats/core/utils/extension.dart';
 import 'package:uber_eats/core/widgets/app_input_decoration.dart';
@@ -64,9 +65,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
             if (state.status == OrderSubmissionStatus.success) {
               print("SUCCESS");
-              context.push(
-                '/checkout/payment/${state.createdOrder?.id}',
-              );
+              context.push('/checkout/payment/${state.createdOrder?.id}');
             }
 
             if (state.status == OrderSubmissionStatus.failure) {
@@ -434,7 +433,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                                 children: [
                                   _buildSummaryRow(
                                     label: 'Subtotal',
-                                    value: '₦19,990.00',
+                                    value: NumberFormat.currency(
+                                      locale: 'en_NG',
+                                      symbol: '₦',
+                                    ).format(summary.subtotal),
                                     isDark: isDark,
                                   ),
                                   if (cart.promoCode.isNotNullOrEmpty)
@@ -803,10 +805,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          // Navigate to your Add New Address View
-                          Navigator.pop(context);
-                        },
+                        onPressed: () =>
+                            context.push(AppConstants.addressSearch),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,

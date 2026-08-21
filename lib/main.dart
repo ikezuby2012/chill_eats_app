@@ -1,34 +1,44 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:provider/provider.dart';
 import 'package:uber_eats/core/api/api_client.dart';
+import 'package:uber_eats/core/notifications/notification_repository.dart';
 import 'package:uber_eats/core/router/app_router.dart';
+import 'package:uber_eats/core/service/notification_service.dart';
 import 'package:uber_eats/core/theme/theme_bloc.dart';
 import 'package:uber_eats/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:uber_eats/features/user/cart/domain/repositories/cart_repository.dart';
 import 'package:uber_eats/features/user/cart/presentation/bloc/cart_bloc.dart';
-import 'package:uber_eats/features/user/cart/presentation/bloc/cart_event.dart';
+import 'package:uber_eats/features/user/checkout/data/datasource/payment_hub_datasource.dart';
 import 'package:uber_eats/features/user/checkout/data/repositories/payment_repository.dart';
 import 'package:uber_eats/features/user/checkout/presentation/bloc/payment_bloc.dart';
 import 'package:uber_eats/features/user/grocery/presentation/bloc/grocery_bloc.dart';
+import 'package:uber_eats/features/user/home/data/controller/favorites_controller.dart';
 import 'package:uber_eats/features/user/home/data/domain/restaurant_query_params.dart';
 import 'package:uber_eats/features/user/home/data/entities/address_search_result.dart';
+import 'package:uber_eats/features/user/home/data/entities/favourite_meal.dart';
+import 'package:uber_eats/features/user/home/data/entities/favourite_restaurant.dart';
 import 'package:uber_eats/features/user/home/data/repositories/category_repository.dart';
 import 'package:uber_eats/features/user/home/data/repositories/home_menu_repository.dart';
 import 'package:uber_eats/features/user/home/data/repositories/restaurant_repository.dart';
+import 'package:uber_eats/features/user/home/data/service/favorite_service.dart';
 import 'package:uber_eats/features/user/home/presentation/bloc/address_bloc.dart';
 import 'package:uber_eats/features/user/home/presentation/bloc/restaurant_bloc.dart';
 import 'package:uber_eats/features/user/home/presentation/bloc/user_home_bloc.dart';
 import 'package:uber_eats/features/user/menuItem/data/repositories/menu_item_repository.dart';
 import 'package:uber_eats/features/user/menuItem/presentation/bloc/menu_item_bloc.dart';
+import 'package:uber_eats/features/user/orders/data/datasource/order_hub_datasource.dart';
 import 'package:uber_eats/features/user/orders/data/repositories/order_repository.dart';
 import 'package:uber_eats/features/user/orders/presentation/bloc/order_bloc.dart';
 import 'package:uber_eats/features/user/search/presentation/bloc/search_bloc.dart';
 import 'package:uber_eats/features/userprofile/presentation/bloc/user_profile_bloc.dart';
 
 import 'features/user/cart/domain/implementation/cart_implementation.dart';
+import 'firebase_options.dart';
 
 final _sl = GetIt.instance;
 
@@ -55,20 +65,34 @@ void setupDi() {
     () => MenuItemRepository(_sl<ApiClient>()),
   );
   _sl.registerLazySingleton<OrderRepository>(
-        () => OrderRepository(_sl<ApiClient>()),
+    () => OrderRepository(_sl<ApiClient>()),
   );
-  _sl.registerFactory<AuthBloc>(
-    () => AuthBloc(api: _sl<ApiClient>(), storage: _sl<FlutterSecureStorage>()),
-  );
+
   _sl.registerLazySingleton<CategoryRepository>(
     () => CategoryRepository(_sl<ApiClient>()),
   );
   _sl.registerLazySingleton<PaymentRepository>(
-        () => PaymentRepositoryImpl(_sl<ApiClient>()),
+    () => PaymentRepositoryImpl(_sl<ApiClient>()),
+  );
+  _sl.registerLazySingleton<NotificationRepository>(
+    () => NotificationRepositoryImpl(_sl<ApiClient>()),
   );
 
+  _sl.registerLazySingleton<PaymentHubDataSource>(() => PaymentHubDataSource());
+  _sl.registerLazySingleton<OrderHubDataSource>(() => OrderHubDataSource());
+
+  _sl.registerLazySingleton<FavoritesService>(() => FavoritesService());
 
   //// Blocs
+  _sl.registerFactory<AuthBloc>(
+    () => AuthBloc(
+      api: _sl<ApiClient>(),
+      storage: _sl<FlutterSecureStorage>(),
+      notificationRepository: _sl<NotificationRepository>(),
+      hub: _sl<PaymentHubDataSource>(),
+      orderHub: _sl<OrderHubDataSource>(),
+    ),
+  );
   _sl.registerFactory<RestaurantBloc>(
     () => RestaurantBloc(
       _sl<RestaurantRepository>(),
@@ -87,10 +111,19 @@ void setupDi() {
   _sl.registerFactory<GroceryBloc>(() => GroceryBloc());
   _sl.registerFactory<SearchBloc>(() => SearchBloc());
   _sl.registerFactory<UserProfileBloc>(() => UserProfileBloc());
-  _sl.registerFactory<MenuItemBloc>(() => MenuItemBloc(_sl<MenuItemRepository>()));
+  _sl.registerFactory<MenuItemBloc>(
+    () => MenuItemBloc(_sl<MenuItemRepository>()),
+  );
   _sl.registerFactory<AddressBloc>(() => AddressBloc(api: _sl<ApiClient>()));
-  _sl.registerFactory<OrderBloc>(() => OrderBloc(_sl<OrderRepository>()));
-  _sl.registerFactory<PaymentBloc>(() => PaymentBloc(_sl<PaymentRepository>()));
+  _sl.registerFactory<OrderBloc>(
+    () => OrderBloc(_sl<OrderRepository>(), _sl<OrderHubDataSource>()),
+  );
+  _sl.registerFactory<PaymentBloc>(
+    () => PaymentBloc(_sl<PaymentRepository>(), _sl<PaymentHubDataSource>()),
+  );
+  _sl.registerFactory<FavoritesController>(
+    () => FavoritesController(_sl<FavoritesService>()),
+  );
 }
 
 void main() async {
@@ -101,8 +134,16 @@ void main() async {
   await Hive.initFlutter();
 
   Hive.registerAdapter(AddressSearchResultAdapter());
+  Hive.registerAdapter(FavouriteRestaurantAdapter());
+  Hive.registerAdapter(FavouriteMealAdapter());
 
   await Hive.openBox<AddressSearchResult>('search_history');
+  await Hive.openBox<FavouriteRestaurant>(FavoritesService.restaurantBoxName);
+  await Hive.openBox<FavouriteMeal>(FavoritesService.mealBoxName);
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  await NotificationService.instance.initialise();
   runApp(const MyApp());
 }
 
@@ -170,7 +211,7 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     // AuthBloc is top-level; role-specific BLoCs are provided by their shells
-    return MultiBlocProvider(
+    return MultiProvider(
       providers: [
         BlocProvider.value(value: _authBloc),
         BlocProvider.value(value: _themeBloc),
@@ -186,6 +227,10 @@ class _MyAppState extends State<MyApp> {
         BlocProvider.value(value: _menuItemBloc),
         BlocProvider.value(value: _orderBloc),
         BlocProvider.value(value: _paymentBloc),
+
+        ChangeNotifierProvider<FavoritesController>(
+          create: (_) => _sl<FavoritesController>(),
+        ),
       ],
       child: Builder(
         builder: (ctx) {

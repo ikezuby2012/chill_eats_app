@@ -97,7 +97,7 @@ class _UserHomeState extends State<UserHome>
             ListTile(
               leading: const Icon(Icons.favorite),
               title: const Text("Favorites"),
-              onTap: () {},
+              onTap: () => context.push('/favorites'),
             ),
 
             ListTile(
@@ -418,8 +418,8 @@ class _HomeTabBar extends StatelessWidget {
                       label: Text(labels[s]!),
                       selected: active,
                       onSelected: (_) => setBS(() => localSortBy = s),
-                      selectedColor: Colors.blue.withOpacity(0.2),
-                      checkmarkColor: Colors.blue,
+                      selectedColor: AppColors.primary.withOpacity(0.2),
+                      checkmarkColor:AppColors.primary,
                     );
                   }).toList(),
                 ),
@@ -470,7 +470,7 @@ class _HomeTabBar extends StatelessWidget {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(

@@ -28,6 +28,7 @@ import 'package:uber_eats/features/user/grocery/presentation/pages/grocery_page.
 import 'package:uber_eats/features/user/home/presentation/bloc/restaurant_bloc.dart';
 import 'package:uber_eats/features/user/home/presentation/pages/address_search_page.dart';
 import 'package:uber_eats/features/user/home/presentation/pages/create_new_address_page.dart';
+import 'package:uber_eats/features/user/home/presentation/pages/favorites_page.dart';
 import 'package:uber_eats/features/user/home/presentation/pages/restaurant_detail_page.dart';
 import 'package:uber_eats/features/user/home/presentation/pages/restaurant_profile_page.dart';
 import 'package:uber_eats/features/user/home/presentation/pages/user_home.dart';
@@ -35,6 +36,7 @@ import 'package:uber_eats/features/user/menuItem/presentation/bloc/menu_item_blo
 import 'package:uber_eats/features/user/menuItem/presentation/pages/menu_item_detail_page.dart';
 import 'package:uber_eats/features/user/orders/presentation/pages/order_detail_page.dart';
 import 'package:uber_eats/features/user/orders/presentation/pages/order_history_page.dart';
+import 'package:uber_eats/features/user/orders/presentation/pages/order_tracking_page.dart';
 import 'package:uber_eats/features/user/reviews/presentation/pages/review_page.dart';
 import 'package:uber_eats/features/user/search/presentation/pages/search_page.dart';
 import 'package:uber_eats/features/user/shell/customer_shell.dart';
@@ -121,10 +123,7 @@ GoRouter buildRouter(AuthBloc authBloc) {
           GoRoute(path: '/home', builder: (_, __) => const UserHome()),
           //RestaurantListPage
           GoRoute(path: '/cart', builder: (_, __) => const CartPage()),
-          GoRoute(
-            path: '/orders',
-            builder: (_, __) => const OrdersPage(),
-          ),
+          GoRoute(path: '/orders', builder: (_, __) => const OrdersPage()),
           GoRoute(path: '/explore', builder: (_, __) => const GroceryPage()),
           GoRoute(path: '/browse', builder: (_, __) => const SearchPage()),
 
@@ -158,6 +157,11 @@ GoRouter buildRouter(AuthBloc authBloc) {
             path: '/review/:orderId',
             builder: (_, s) =>
                 ReviewPage(orderId: s.pathParameters['orderId']!),
+          ),
+          GoRoute(
+            path: '/track-order/:orderId',
+            builder: (_, s) =>
+                OrderTrackingPage(orderId: s.pathParameters['orderId']!),
           ),
           GoRoute(
             path: '/create-new-address/:placeId',
@@ -205,6 +209,10 @@ GoRouter buildRouter(AuthBloc authBloc) {
               bloc.add(MenuItemSelectedEvent(state.pathParameters['id']!));
               return const MenuItemDetailPage();
             },
+          ),
+          GoRoute(
+            path: '/favorites',
+            builder: (_, __) => const FavouritesPage(),
           ),
         ],
       ),

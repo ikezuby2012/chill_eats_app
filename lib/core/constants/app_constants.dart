@@ -1,3 +1,5 @@
+import 'package:uber_eats/env/env.dart';
+
 class AppConstants {
   static const String appName = 'Chill Eats';
 
@@ -19,7 +21,7 @@ class AppConstants {
   static const String addressSearch = '/address-search';
 
   // Google Maps - replace with your key
-  static const String googleMapsApiKey = 'AIzaSyC9VDIMgnNiFOt-WsZYJSbMLmPY4uh1d5k'; //'AIzaSyDRHieI1IZUgUDm6raxLlKHut8fCt45NIs';
+  static String googleMapsApiKey = Env.googleMapsApiKey; //'AIzaSyDRHieI1IZUgUDm6raxLlKHut8fCt45NIs';
 
   // Mock image URLs
   static const String burgerUrl =
@@ -38,4 +40,11 @@ class AppConstants {
       'https://images.unsplash.com/photo-1546793665-c74683f339c1?w=600';
   static const String restaurant1Url =
       'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600';
+
+  static const IsProduction = false;
+  static const localUrl =
+      "http://192.168.0.118:5000/api/v1"; //"http://10.10.10.209:5000/api/v1";  : 192.168.43.134 192.168.0.118:   192.168.43.134
+  static const prodUrl = "";
+  static const baseUrl = IsProduction ? prodUrl : localUrl;
+  static const actualUrl = IsProduction ? "" : "http://192.168.0.118:5000";
 }

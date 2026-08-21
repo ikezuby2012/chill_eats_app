@@ -19,7 +19,6 @@ class OrdersShimmerLoading extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
-          // ── Section Title Placeholder ───────────────────────
           Container(
             width: 120,
             height: 20,
@@ -141,6 +140,9 @@ class OrdersShimmerLoading extends StatelessWidget {
           _buildPastOrderSkeleton(cardBg),
           const SizedBox(height: 10),
           // ── Past Order Item Skeleton 2 ──────────────────────
+          _buildPastOrderSkeleton(cardBg),
+          const SizedBox(height: 10),
+          // ── Past Order Item Skeleton 3 ──────────────────────
           _buildPastOrderSkeleton(cardBg),
         ],
       ),

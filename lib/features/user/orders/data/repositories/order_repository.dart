@@ -5,6 +5,7 @@ import 'package:uber_eats/core/utils/extension.dart';
 import 'package:uber_eats/core/utils/failure.dart';
 import 'package:uber_eats/features/user/orders/data/entities/created_order_response_dto.dart';
 import 'package:uber_eats/features/user/orders/data/entities/order_summary_dto.dart';
+import 'package:uber_eats/features/user/orders/data/entities/order_tracking_dto.dart';
 
 class OrderRepository {
   final ApiClient _api;
@@ -67,6 +68,21 @@ class OrderRepository {
         endpoint: '/order/$Id',
         fromJson: CreatedOrderResponseDto.fromJson,
       );
+      return Right(result);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  Future<Either<Failure, OrderTrackingDto>> getOrderTrackInfo({
+    required String Id
+  }) async {
+    try {
+      final result = await _api.getObject(
+        endpoint: '/tracking/order/$Id',
+        fromJson: OrderTrackingDto.fromJson,
+      );
+
       return Right(result);
     } catch (e) {
       return Left(ServerFailure(e.toString()));

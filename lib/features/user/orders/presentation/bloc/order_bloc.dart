@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:uber_eats/features/user/orders/data/datasource/order_hub_datasource.dart';
 import 'package:uber_eats/features/user/orders/data/entities/created_order_response_dto.dart';
 import 'package:uber_eats/features/user/orders/data/entities/order_summary_dto.dart';
 import 'package:uber_eats/features/user/orders/data/repositories/order_repository.dart';
+
+import '../../data/entities/order_tracking_dto.dart';
 
 abstract class OrderEvent extends Equatable {
   const OrderEvent();
@@ -62,12 +68,237 @@ class OrderCreateEvent extends OrderEvent {
   ];
 }
 
-enum OrderSubmissionStatus { initial, loading, success, failure }
+class OrderStatusChangedEvent extends OrderEvent {
+  final String orderId;
+  final String newStatus;
+  final String updatedAt;
+  final String? riderId;
+
+  const OrderStatusChangedEvent({
+    required this.orderId,
+    required this.newStatus,
+    required this.updatedAt,
+    this.riderId,
+  });
+
+  factory OrderStatusChangedEvent.fromJson(Map<String, dynamic> j) =>
+      OrderStatusChangedEvent(
+        orderId: j['orderId'] as String,
+        newStatus: j['newStatus'] as String,
+        updatedAt: j['updatedAt'] as String,
+        riderId: j['riderId'] as String?,
+      );
+
+  // ── Computed helpers ───────────────────────────────────────────────────────
+
+  bool get isConfirmed => newStatus == 'Confirmed';
+
+  bool get isPreparing => newStatus == 'Preparing';
+
+  bool get isReadyForPickup => newStatus == 'ReadyForPickup';
+
+  bool get isOutForDelivery => newStatus == 'OutForDelivery';
+
+  bool get isDelivered => newStatus == 'Delivered';
+
+  bool get isCancelled => newStatus == 'Cancelled';
+
+  bool get isTerminal => isDelivered || isCancelled;
+
+  /// True when rider should now be visible on the tracking map
+  bool get showRiderOnMap => isOutForDelivery;
+
+  String get emoji => switch (newStatus) {
+    'Confirmed' => '🎉',
+    'Preparing' => '👨‍🍳',
+    'ReadyForPickup' => '📦',
+    'OutForDelivery' => '🛵',
+    'Delivered' => '✅',
+    'Cancelled' => '❌',
+    _ => '📋',
+  };
+
+  @override
+  String toString() =>
+      'OrderStatusChangedEvent(orderId: $orderId, status: $newStatus)';
+
+  @override
+  List<Object?> get props => [orderId, newStatus, updatedAt, riderId];
+}
+
+class OrderAssignedEvent extends OrderEvent {
+  final String orderId;
+  final String restaurantName;
+  final double restaurantLat;
+  final double restaurantLng;
+  final double deliveryLat;
+  final double deliveryLng;
+  final double total;
+  final int itemCount;
+  final int estimatedEta;
+
+  const OrderAssignedEvent({
+    required this.orderId,
+    required this.restaurantName,
+    required this.restaurantLat,
+    required this.restaurantLng,
+    required this.deliveryLat,
+    required this.deliveryLng,
+    required this.total,
+    required this.itemCount,
+    required this.estimatedEta,
+  });
+
+  factory OrderAssignedEvent.fromJson(Map<String, dynamic> j) =>
+      OrderAssignedEvent(
+        orderId: j['orderId'] as String,
+        restaurantName: j['restaurantName'] as String,
+        restaurantLat: (j['restaurantLat'] as num).toDouble(),
+        restaurantLng: (j['restaurantLng'] as num).toDouble(),
+        deliveryLat: (j['deliveryLat'] as num).toDouble(),
+        deliveryLng: (j['deliveryLng'] as num).toDouble(),
+        total: (j['total'] as num).toDouble(),
+        itemCount: j['itemCount'] as int,
+        estimatedEta: j['estimatedEta'] as int,
+      );
+
+  double get straightLineDistanceKm {
+    const earthRadius = 6371.0;
+    final dLat = _toRad(deliveryLat - restaurantLat);
+    final dLng = _toRad(deliveryLng - restaurantLng);
+    final a =
+        math.pow(math.sin(dLat / 2), 2) +
+        math.cos(_toRad(restaurantLat)) *
+            math.cos(_toRad(deliveryLat)) *
+            math.pow(math.sin(dLng / 2), 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadius * c;
+  }
+
+  static double _toRad(double deg) => deg * math.pi / 180;
+
+  String get formattedTotal =>
+      '₦${total.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')}';
+
+  String get etaLabel => '$estimatedEta min';
+
+  String get distanceLabel => '${straightLineDistanceKm.toStringAsFixed(1)} km';
+
+  @override
+  String toString() =>
+      'OrderAssignedEvent(orderId: $orderId, restaurant: $restaurantName)';
+
+  @override
+  List<Object?> get props => [
+    orderId,
+    restaurantName,
+    restaurantLat,
+    restaurantLng,
+    deliveryLat,
+    deliveryLng,
+    total,
+    itemCount,
+    estimatedEta,
+  ];
+}
+
+class RiderLocationEvent extends OrderEvent {
+  final String orderId;
+  final String riderId;
+  final double latitude;
+  final double longitude;
+  final double? heading;
+  final double? speed;
+  final String recordedAt;
+
+  const RiderLocationEvent({
+    required this.orderId,
+    required this.riderId,
+    required this.latitude,
+    required this.longitude,
+    this.heading,
+    this.speed,
+    required this.recordedAt,
+  });
+
+  factory RiderLocationEvent.fromJson(Map<String, dynamic> j) =>
+      RiderLocationEvent(
+        orderId: j['orderId'] as String,
+        riderId: j['riderId'] as String,
+        latitude: (j['latitude'] as num).toDouble(),
+        longitude: (j['longitude'] as num).toDouble(),
+        heading: (j['heading'] as num?)?.toDouble(),
+        speed: (j['speed'] as num?)?.toDouble(),
+        recordedAt: j['recordedAt'] as String,
+      );
+
+  /// Heading in radians — used by flutter_map marker rotation
+  double get headingRadians => (heading ?? 0) * 3.141592653589793 / 180;
+
+  /// True when speed suggests the rider is moving
+  bool get isMoving => (speed ?? 0) > 2.0;
+
+  /// Human-readable speed string
+  String get speedLabel =>
+      speed != null ? '${speed!.toStringAsFixed(0)} km/h' : '';
+
+  /// Age of this ping in seconds — used to dim stale markers
+  int get ageSeconds {
+    final parsed = DateTime.tryParse(recordedAt);
+    if (parsed == null) return 0;
+    return DateTime.now().toUtc().difference(parsed).inSeconds;
+  }
+
+  bool get isStale => ageSeconds > 30;
+
+  @override
+  String toString() =>
+      'RiderLocationEvent(rider: $riderId, lat: $latitude, lng: $longitude, '
+      'heading: $heading°, speed: ${speedLabel.isNotEmpty ? speedLabel : "—"})';
+
+  @override
+  List<Object?> get props => [
+    orderId,
+    riderId,
+    latitude,
+    longitude,
+    heading,
+    speed,
+    recordedAt,
+  ];
+}
+
+class SubscribeOrderEvent extends OrderEvent {
+  final String orderId;
+
+  const SubscribeOrderEvent(this.orderId);
+
+  @override
+  List<Object?> get props => [orderId];
+}
+
+class UnsubscribeOrderEvent extends OrderEvent {
+  const UnsubscribeOrderEvent();
+}
+
+class GetOrderTrackInfoEvent extends OrderEvent {
+  final String orderId;
+
+  const GetOrderTrackInfoEvent(this.orderId);
+
+  @override
+  List<Object?> get props => [orderId];
+}
+
+enum OrderSubmissionStatus { initial, pageLoading, loading, success, failure }
 
 class OrderState extends Equatable {
   final OrderSubmissionStatus status;
   final CreatedOrderResponseDto? createdOrder;
   final List<OrderSummaryDto>? orderHistory;
+  final double? riderLatitude;
+  final double? riderLongitude;
+  final OrderTrackingDto? orderTrackingDto;
 
   final String? errorMessage;
 
@@ -120,6 +351,9 @@ class OrderState extends Equatable {
     this.errorMessage,
     this.createdOrder,
     this.orderHistory,
+    this.riderLatitude,
+    this.riderLongitude,
+    this.orderTrackingDto,
   });
 
   OrderState copyWith({
@@ -127,26 +361,68 @@ class OrderState extends Equatable {
     String? errorMessage,
     CreatedOrderResponseDto? createdOrder,
     List<OrderSummaryDto>? orderHistory,
+    double? riderLatitude,
+    double? riderLongitude,
+    OrderTrackingDto? orderTrackingDto,
   }) {
     return OrderState(
       status: status ?? this.status,
       errorMessage: errorMessage ?? this.errorMessage,
       createdOrder: createdOrder ?? this.createdOrder,
       orderHistory: orderHistory ?? this.orderHistory,
+      riderLatitude: riderLatitude ?? this.riderLatitude,
+      riderLongitude: riderLongitude ?? this.riderLongitude,
+      orderTrackingDto: orderTrackingDto ?? this.orderTrackingDto,
     );
   }
 
   @override
-  List<Object?> get props => [status, errorMessage, createdOrder, orderHistory];
+  List<Object?> get props => [
+    status,
+    errorMessage,
+    createdOrder,
+    orderHistory,
+    riderLatitude,
+    riderLongitude,
+    orderTrackingDto,
+  ];
 }
 
 class OrderBloc extends Bloc<OrderEvent, OrderState> {
   final OrderRepository _orderRepository;
+  final OrderHubDataSource _orderHub;
 
-  OrderBloc(this._orderRepository) : super(const OrderState()) {
+  StreamSubscription<OrderStatusChangedEvent>? _statusSubscription;
+  StreamSubscription<OrderAssignedEvent>? _assignmentSubscription;
+  StreamSubscription<RiderLocationEvent>? _locationSubscription;
+
+  OrderBloc(this._orderRepository, this._orderHub) : super(const OrderState()) {
     on<OrderCreateEvent>(_onCreateOrder);
     on<GetAllOrderHistoryEvent>(_getUserOrderHistory);
     on<GetOrderInfoEvent>(_onGetOrderInfo);
+
+    on<SubscribeOrderEvent>(_onSubscribeOrder);
+    on<UnsubscribeOrderEvent>(_onUnsubscribeOrder);
+    on<GetOrderTrackInfoEvent>(_onGetOrderTrackInfo);
+
+    on<OrderStatusChangedEvent>(_onOrderStatusChanged);
+    on<OrderAssignedEvent>(_onOrderAssigned);
+    on<RiderLocationEvent>(_onRiderLocationChanged);
+  }
+
+  @override
+  void onEvent(OrderEvent event) {
+    super.onEvent(event);
+    print("ORDER EVENT => ${event.runtimeType}");
+  }
+
+  @override
+  Future<void> close() async {
+    await _statusSubscription?.cancel();
+    await _assignmentSubscription?.cancel();
+    await _locationSubscription?.cancel();
+
+    return super.close();
   }
 
   Future<void> _onCreateOrder(
@@ -161,6 +437,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
       contactPhone: event.contactPhone,
       customerNotes: event.customerNotes,
     );
+
     result.fold(
       (failure) => emit(
         state.copyWith(
@@ -212,8 +489,9 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     GetOrderInfoEvent event,
     Emitter<OrderState> emit,
   ) async {
-    emit(state.copyWith(status: OrderSubmissionStatus.loading));
+    emit(state.copyWith(status: OrderSubmissionStatus.pageLoading));
     final result = await _orderRepository.getOrderInfo(Id: event.id);
+
     result.fold(
       (failure) => emit(
         state.copyWith(
@@ -231,5 +509,194 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         );
       },
     );
+  }
+
+  Future<void> _onOrderStatusChanged(
+    OrderStatusChangedEvent event,
+    Emitter<OrderState> emit,
+  ) async {
+    print('BLOC RECEIVED STATUS: ${event.orderId} -> ${event.newStatus}');
+
+    final orders = state.orderHistory;
+
+    if (orders == null || orders.isEmpty) {
+      print('No order history in state');
+      return;
+    }
+
+    final index = orders.indexWhere((order) => order.id == event.orderId);
+
+    if (index == -1) {
+      print('Order ${event.orderId} not found in order history');
+      return;
+    }
+
+    final currentOrder = orders[index];
+
+    final updatedOrder = currentOrder.copyWith(status: event.newStatus);
+
+    final updatedOrders = List<OrderSummaryDto>.from(orders);
+    updatedOrders[index] = updatedOrder;
+
+    emit(state.copyWith(orderHistory: updatedOrders));
+  }
+
+  void _onOrderAssigned(OrderAssignedEvent event, Emitter<OrderState> emit) {
+    final order = state.createdOrder;
+
+    if (order == null) return;
+
+    if (order.id != event.orderId) return;
+
+    emit(
+      state.copyWith(
+        createdOrder: order.copyWith(
+          // riderId: event.riderId,
+          // riderName: event.riderName,
+        ),
+      ),
+    );
+  }
+
+  void _onRiderLocationChanged(
+    RiderLocationEvent event,
+    Emitter<OrderState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        riderLatitude: event.latitude,
+        riderLongitude: event.longitude,
+      ),
+    );
+  }
+
+  Future<void> _onSubscribeOrder(
+    SubscribeOrderEvent event,
+    Emitter<OrderState> emit,
+  ) async {
+    try {
+      // Cancel previous listeners first
+      await _statusSubscription?.cancel();
+      await _assignmentSubscription?.cancel();
+      await _locationSubscription?.cancel();
+
+      // Start listening BEFORE subscribing to the SignalR group
+      _statusSubscription = _orderHub.orderStatusStream.listen(
+        (event) {
+          print(
+            'BLOC SIGNALR STATUS: '
+            '${event.orderId} -> ${event.newStatus}',
+          );
+
+          add(event);
+        },
+        onError: (error, stackTrace) {
+          print('STATUS STREAM ERROR: $error');
+          print(stackTrace);
+        },
+      );
+
+      _assignmentSubscription = _orderHub.assignmentStream.listen(
+        (event) {
+          print(
+            'BLOC SIGNALR ASSIGNMENT: '
+            '${event.orderId}',
+          );
+
+          add(event);
+        },
+        onError: (error, stackTrace) {
+          print('ASSIGNMENT STREAM ERROR: $error');
+          print(stackTrace);
+        },
+      );
+
+      _locationSubscription = _orderHub.riderLocationStream.listen(
+        (event) {
+          print(
+            'BLOC SIGNALR LOCATION: '
+            '${event.latitude}, ${event.longitude}',
+          );
+
+          add(event);
+        },
+        onError: (error, stackTrace) {
+          print('LOCATION STREAM ERROR: $error');
+          print(stackTrace);
+        },
+      );
+
+      print(event.orderId);
+      // Now subscribe to the server-side SignalR group
+      await _orderHub.subscribeToOrder(event.orderId);
+
+      print('Successfully subscribed to order ${event.orderId}');
+    } catch (e, stackTrace) {
+      print('Subscribe order error: $e');
+      print(stackTrace);
+
+      emit(
+        state.copyWith(
+          status: OrderSubmissionStatus.failure,
+          errorMessage: e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onUnsubscribeOrder(
+    UnsubscribeOrderEvent event,
+    Emitter<OrderState> emit,
+  ) async {
+    if (state.createdOrder != null) {
+      await _orderHub.unsubscribeFromOrder(state.createdOrder!.id);
+    }
+
+    await _statusSubscription?.cancel();
+    await _assignmentSubscription?.cancel();
+    await _locationSubscription?.cancel();
+
+    _statusSubscription = null;
+    _assignmentSubscription = null;
+    _locationSubscription = null;
+  }
+
+  Future<void> _onGetOrderTrackInfo(
+    GetOrderTrackInfoEvent event,
+    Emitter<OrderState> emit,
+  ) async {
+    emit(state.copyWith(status: OrderSubmissionStatus.pageLoading));
+
+    try {
+      final result = await _orderRepository.getOrderTrackInfo(Id: event.orderId);
+
+      result.fold(
+        (failure) => emit(
+          state.copyWith(
+            status: OrderSubmissionStatus.failure,
+            errorMessage: failure.message,
+          ),
+        ),
+        (order) {
+          print(order.orderId);
+          emit(
+            state.copyWith(
+              status: OrderSubmissionStatus.success,
+              orderTrackingDto: order,
+            ),
+          );
+        },
+      );
+    } catch (e, stackTrace) {
+      print('Subscribe order error: $e');
+      print(stackTrace);
+
+      emit(
+        state.copyWith(
+          status: OrderSubmissionStatus.failure,
+          errorMessage: e.toString(),
+        ),
+      );
+    }
   }
 }

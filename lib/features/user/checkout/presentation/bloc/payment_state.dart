@@ -13,6 +13,12 @@ enum PaymentStatus {
   confirming,
   confirmingSuccess,
   confirmingFailure,
+
+  monnifyReady,       // checkoutUrl received — open WebView
+  verifying,          // callback intercepted — polling backend
+  verified,           // backend confirmed payment succeeded
+  verifyFailed,       // backend says payment failed
+  cancelled,          // user closed WebView
 }
 
 class PaymentState extends Equatable {
@@ -49,6 +55,12 @@ class PaymentState extends Equatable {
   bool get hasAttachedMethod => attachedMethod != null;
   bool get hasDetachedMethod => detachedMethodId != null;
   bool get hasPaymentHistory => paymentHistory?.Data?.isNotEmpty ?? false;
+
+  bool get isMonnifyReady  => status == PaymentStatus.monnifyReady;
+  bool get isVerifying     => status == PaymentStatus.verifying;
+  bool get isVerified      => status == PaymentStatus.verified;
+  bool get isVerifyFailed  => status == PaymentStatus.verifyFailed;
+  bool get isCancelled     => status == PaymentStatus.cancelled;
 
   PaymentState copyWith({
     PaymentStatus? status,

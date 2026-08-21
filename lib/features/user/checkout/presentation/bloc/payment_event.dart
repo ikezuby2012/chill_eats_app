@@ -8,18 +8,16 @@ abstract class PaymentEvent extends Equatable {
 }
 
 class PaymentCreateIntentEvent extends PaymentEvent {
-  final String cartId;
   final String orderId;
   final int gatewayId;
 
   const PaymentCreateIntentEvent({
-    required this.cartId,
     required this.orderId,
     this.gatewayId = 2,
   });
 
   @override
-  List<Object?> get props => [cartId, orderId, gatewayId];
+  List<Object?> get props => [orderId, gatewayId];
 }
 
 class PaymentConfirmEvent extends PaymentEvent {
@@ -81,4 +79,32 @@ class PaymentGetHistoryEvent extends PaymentEvent {
 
   @override
   List<Object?> get props => [page, pageSize];
+}
+
+class PaymentCallbackReceived extends PaymentEvent {
+  final String url;
+  const PaymentCallbackReceived(this.url);
+}
+
+class PaymentCancelled extends PaymentEvent {
+  const PaymentCancelled();
+}
+
+class PaymentWebSocketSucceeded extends PaymentEvent {
+  final String  orderId;
+  final String  paymentId;
+  final double  amount;
+  final String? paymentRef;
+
+  const PaymentWebSocketSucceeded({
+    required this.orderId,
+    required this.paymentId,
+    required this.amount,
+    this.paymentRef
+  });
+}
+
+class PaymentWebSocketFailed extends PaymentEvent {
+  final String reason;
+  const PaymentWebSocketFailed({required this.reason});
 }

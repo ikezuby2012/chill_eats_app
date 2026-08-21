@@ -6,7 +6,7 @@ class PaymentIntentDto extends Equatable {
   final String? clientSecret;
   final double amount;
   final String currency;
-  final String gateway;
+  final String? gateway;
   final String? checkoutLink;
 
   const PaymentIntentDto({
@@ -15,7 +15,7 @@ class PaymentIntentDto extends Equatable {
     this.clientSecret,
     required this.amount,
     required this.currency,
-    required this.gateway,
+    this.gateway,
     this.checkoutLink,
   });
 
@@ -26,7 +26,7 @@ class PaymentIntentDto extends Equatable {
       clientSecret: json['clientSecret'] as String?,
       amount: (json['amount'] as num).toDouble(),
       currency: json['currency'] as String,
-      gateway: json['gateway'] as String,
+      gateway: json['gateway'] as String?,
       checkoutLink: json['checkoutLink'] as String?,
     );
   }

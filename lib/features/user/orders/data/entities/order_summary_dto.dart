@@ -12,7 +12,6 @@ class OrderSummaryDto extends Equatable {
   final double total;
   final int itemCount;
   final DateTime createdAt;
-  final List<StepTime> timeline;
 
   const OrderSummaryDto({
     required this.id,
@@ -26,7 +25,7 @@ class OrderSummaryDto extends Equatable {
     required this.total,
     required this.itemCount,
     required this.createdAt,
-    required this.timeline,
+    // required this.timeline,
   });
 
   factory OrderSummaryDto.fromJson(Map<String, dynamic> json) {
@@ -42,12 +41,12 @@ class OrderSummaryDto extends Equatable {
       total: (json['total'] as num).toDouble(),
       itemCount: json['itemCount'] as int,
       createdAt: DateTime.parse(json['createdAt'] as String),
-      timeline: [
-        StepTime('Confirmed'),
-        StepTime('Preparing'),
-        StepTime('On the way'),
-        StepTime('Delivered'),
-      ],
+      // timeline: [
+      //   StepTime('Confirmed'),
+      //   StepTime('Preparing'),
+      //   StepTime('On the way'),
+      //   StepTime('Delivered'),
+      // ],
     );
   }
 
@@ -65,6 +64,35 @@ class OrderSummaryDto extends Equatable {
     itemCount,
     createdAt,
   ];
+
+  OrderSummaryDto copyWith({
+    String? id,
+    String? orderCode,
+    String? restaurantId,
+    String? restaurantName,
+    String? restaurantImgLink,
+    int? statusId,
+    int? etaMinutes,
+    String? status,
+    double? total,
+    int? itemCount,
+    DateTime? createdAt,
+  }) {
+    return OrderSummaryDto(
+      id: id ?? this.id,
+      orderCode: orderCode ?? this.orderCode,
+      restaurantId: restaurantId ?? this.restaurantId,
+      restaurantName: restaurantName ?? this.restaurantName,
+      restaurantImgLink: restaurantImgLink ?? this.restaurantImgLink,
+      statusId: statusId ?? this.statusId,
+      etaMinutes: etaMinutes ?? this.etaMinutes,
+      status: status ?? this.status,
+      total: total ?? this.total,
+      itemCount: itemCount ?? this.itemCount,
+      createdAt: createdAt ?? this.createdAt,
+      // timeline: [],
+    );
+  }
 }
 
 class StepTime {

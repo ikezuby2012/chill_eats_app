@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
@@ -6,9 +7,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
 import 'package:uber_eats/core/api/api_client.dart';
+import 'package:uber_eats/core/constants/app_constants.dart';
 import 'package:uber_eats/core/models/app_user.dart';
 import 'package:uber_eats/core/models/user_role.dart';
+import 'package:uber_eats/core/notifications/notification_repository.dart';
+import 'package:uber_eats/core/service/notification_service.dart';
 import 'package:uber_eats/core/utils/failure.dart';
+import 'package:uber_eats/features/user/checkout/data/datasource/payment_hub_datasource.dart';
+import 'package:uber_eats/features/user/orders/data/datasource/order_hub_datasource.dart';
 
 abstract class AuthEvent extends Equatable {
   const AuthEvent();
@@ -192,14 +198,25 @@ class LoginFailure extends AuthState {
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final ApiClient _api;
   final FlutterSecureStorage _storage;
+  final NotificationRepository _notificationRepository;
+  final PaymentHubDataSource _hub;
+  final OrderHubDataSource _orderHub;
 
   static const _tokenKey = 'access_token';
   static const _refreshKey = 'refresh_token';
 
-  AuthBloc({required ApiClient api, FlutterSecureStorage? storage})
-    : _api = api,
-      _storage = storage ?? const FlutterSecureStorage(),
-      super(AuthInitial()) {
+  AuthBloc({
+    required ApiClient api,
+    FlutterSecureStorage? storage,
+    required NotificationRepository notificationRepository,
+    required PaymentHubDataSource hub,
+    required OrderHubDataSource orderHub,
+  }) : _api = api,
+       _storage = storage ?? const FlutterSecureStorage(),
+       _notificationRepository = notificationRepository,
+       _hub = hub,
+       _orderHub = orderHub,
+       super(AuthInitial()) {
     on<AppStarted>(_onAppStarted);
     on<LoginRequested>(_onLogin);
     on<OtpLoginRequested>(_onOtpLogin);
@@ -225,19 +242,30 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           '/auth/refresh',
           data: {'refreshToken': refresh},
         );
+
         final d = resp.data['data'];
         await _persist(d['accessToken'], d['refreshToken']);
+
+        final String accessToken = d['accessToken'];
+        await _hub.connect(AppConstants.actualUrl, accessToken);
+        await _orderHub.connect(AppConstants.actualUrl, accessToken);
+
         emit(Authenticated(_buildUser(d)));
       } catch (_) {
         await _storage.deleteAll();
         emit(const Unauthenticated());
       }
     } else {
+
       final payload = JwtDecoder.decode(token);
       try {
         final resp = await _api.dio.get('/users/me');
         final d = resp.data['data'];
         final refreshToken = await _storage.read(key: _refreshKey) ?? '';
+
+        await _hub.connect(AppConstants.actualUrl, token);
+        await _orderHub.connect(AppConstants.actualUrl, token);
+
         emit(
           Authenticated(
             AppUser.fromTokenPayload(
@@ -291,6 +319,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         await _persist(accessToken, refreshToken);
 
         final user = _buildUser(data);
+
+        registerDeviceToken();
+        await _hub.connect(AppConstants.actualUrl, accessToken);
+        await _orderHub.connect(AppConstants.actualUrl, accessToken);
 
         // authenticated
         emit(
@@ -348,6 +380,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       /* fire-and-forget */
     }
     await _storage.deleteAll();
+    unregisterDeviceToken();
     emit(const Unauthenticated());
   }
 
@@ -494,8 +527,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   Map<String, String> _extractFieldErrors(Failure failure) {
     if (failure is ValidationFailure && failure.detail != null) {
-      // Server returns field-level errors as a string — parse if structured
-      // Format expected: "email: Email already exists | password: Too short"
       try {
         return Map.fromEntries(
           failure.detail!.split('|').map((part) {
@@ -506,5 +537,31 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       } catch (_) {}
     }
     return {};
+  }
+
+  // Call this immediately after successful login
+  Future<void> registerDeviceToken() async {
+    final token = await NotificationService.instance.getToken();
+    if (token == null) return;
+
+    await _notificationRepository.registerDeviceToken(
+      token: token,
+      platform: Platform.isAndroid ? 'android' : 'ios',
+    );
+
+    // Re-register when FCM rotates the token
+    NotificationService.instance.onTokenRefresh((newToken) {
+      _notificationRepository.registerDeviceToken(
+        token: newToken,
+        platform: Platform.isAndroid ? 'android' : 'ios',
+      );
+    });
+  }
+
+  // Call this before clearing the session
+  Future<void> unregisterDeviceToken() async {
+    final token = await NotificationService.instance.getToken();
+    if (token == null) return;
+    await _notificationRepository.unregisterDeviceToken(token: token);
   }
 }

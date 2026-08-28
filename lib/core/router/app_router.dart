@@ -23,7 +23,6 @@ import 'package:uber_eats/features/home/presentation/pages/home_page.dart';
 import 'package:uber_eats/features/product/presentation/pages/product_detail_page.dart';
 import 'package:uber_eats/features/user/cart/presentation/pages/cart_page.dart';
 import 'package:uber_eats/features/user/checkout/presentation/pages/checkout_payment_method.dart';
-import 'package:uber_eats/features/user/checkout/presentation/pages/payment_page.dart';
 import 'package:uber_eats/features/user/grocery/presentation/pages/grocery_page.dart';
 import 'package:uber_eats/features/user/home/presentation/bloc/restaurant_bloc.dart';
 import 'package:uber_eats/features/user/home/presentation/pages/address_search_page.dart';

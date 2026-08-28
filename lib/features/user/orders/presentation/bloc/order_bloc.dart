@@ -3,9 +3,14 @@ import 'dart:math' as math;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:uber_eats/core/constants/app_constants.dart';
 import 'package:uber_eats/features/user/orders/data/datasource/order_hub_datasource.dart';
+import 'package:uber_eats/features/user/orders/data/datasource/tracking_hub_data_source.dart';
 import 'package:uber_eats/features/user/orders/data/entities/created_order_response_dto.dart';
 import 'package:uber_eats/features/user/orders/data/entities/order_summary_dto.dart';
+import 'package:uber_eats/features/user/orders/data/entities/order_tracking_snapshot_dto.dart';
+import 'package:uber_eats/features/user/orders/data/entities/rider_location_updated_payload.dart';
 import 'package:uber_eats/features/user/orders/data/repositories/order_repository.dart';
 
 import '../../data/entities/order_tracking_dto.dart';
@@ -290,7 +295,52 @@ class GetOrderTrackInfoEvent extends OrderEvent {
   List<Object?> get props => [orderId];
 }
 
-enum OrderSubmissionStatus { initial, pageLoading, loading, success, failure }
+class SubscribeOrderTrackingEvent extends OrderEvent {
+  final String orderId;
+
+  const SubscribeOrderTrackingEvent(this.orderId);
+
+  @override
+  List<Object?> get props => [orderId];
+}
+
+class UnsubscribeOrderTrackingEvent extends OrderEvent {
+  final String orderId;
+
+  const UnsubscribeOrderTrackingEvent(this.orderId);
+
+  @override
+  List<Object?> get props => [orderId];
+}
+
+class RiderLocationUpdatedEvent extends OrderEvent {
+  final RiderLocationUpdatedPayload payload;
+
+  const RiderLocationUpdatedEvent(this.payload);
+
+  @override
+  List<Object?> get props => [payload];
+}
+
+class TrackingSnapshotReceivedEvent extends OrderEvent {
+  final OrderTrackingSnapshotDto snapshot;
+
+  const TrackingSnapshotReceivedEvent(this.snapshot);
+
+  @override
+  List<Object?> get props => [snapshot];
+}
+
+enum OrderSubmissionStatus {
+  initial,
+  pageLoading,
+  creating,
+  orderCreated,
+  checkoutLoaded,
+  loading,
+  success,
+  failure,
+}
 
 class OrderState extends Equatable {
   final OrderSubmissionStatus status;
@@ -391,12 +441,21 @@ class OrderState extends Equatable {
 class OrderBloc extends Bloc<OrderEvent, OrderState> {
   final OrderRepository _orderRepository;
   final OrderHubDataSource _orderHub;
+  final TrackingHubDatasource _trackingHub;
+  final FlutterSecureStorage _storage;
 
   StreamSubscription<OrderStatusChangedEvent>? _statusSubscription;
   StreamSubscription<OrderAssignedEvent>? _assignmentSubscription;
-  StreamSubscription<RiderLocationEvent>? _locationSubscription;
+  StreamSubscription<RiderLocationUpdatedPayload>? _locationSubscription;
+  StreamSubscription<OrderTrackingSnapshotDto>? _snapshotSubscription;
 
-  OrderBloc(this._orderRepository, this._orderHub) : super(const OrderState()) {
+  OrderBloc(
+    this._orderRepository,
+    this._orderHub,
+    this._storage, {
+    required TrackingHubDatasource trackingHub,
+  }) : _trackingHub = trackingHub,
+       super(const OrderState()) {
     on<OrderCreateEvent>(_onCreateOrder);
     on<GetAllOrderHistoryEvent>(_getUserOrderHistory);
     on<GetOrderInfoEvent>(_onGetOrderInfo);
@@ -408,6 +467,10 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     on<OrderStatusChangedEvent>(_onOrderStatusChanged);
     on<OrderAssignedEvent>(_onOrderAssigned);
     on<RiderLocationEvent>(_onRiderLocationChanged);
+    on<SubscribeOrderTrackingEvent>(_onSubscribeOrderTracking);
+
+    on<RiderLocationUpdatedEvent>(_onRiderLocationUpdated);
+    on<TrackingSnapshotReceivedEvent>(_onTrackingSnapshotReceived);
   }
 
   @override
@@ -421,6 +484,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     await _statusSubscription?.cancel();
     await _assignmentSubscription?.cancel();
     await _locationSubscription?.cancel();
+    await _snapshotSubscription?.cancel();
 
     return super.close();
   }
@@ -429,7 +493,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     OrderCreateEvent event,
     Emitter<OrderState> emit,
   ) async {
-    emit(state.copyWith(status: OrderSubmissionStatus.loading));
+    emit(state.copyWith(status: OrderSubmissionStatus.creating));
     final result = await _orderRepository.createOrder(
       addressId: event.addressId,
       contactEmail: event.contactEmail,
@@ -449,7 +513,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         print(order.id);
         emit(
           state.copyWith(
-            status: OrderSubmissionStatus.success,
+            status: OrderSubmissionStatus.orderCreated,
             createdOrder: order,
           ),
         );
@@ -503,7 +567,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         print(order.id);
         emit(
           state.copyWith(
-            status: OrderSubmissionStatus.success,
+            status: OrderSubmissionStatus.checkoutLoaded,
             createdOrder: order,
           ),
         );
@@ -611,20 +675,20 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         },
       );
 
-      _locationSubscription = _orderHub.riderLocationStream.listen(
-        (event) {
-          print(
-            'BLOC SIGNALR LOCATION: '
-            '${event.latitude}, ${event.longitude}',
-          );
-
-          add(event);
-        },
-        onError: (error, stackTrace) {
-          print('LOCATION STREAM ERROR: $error');
-          print(stackTrace);
-        },
-      );
+      // _locationSubscription = _trackingHub.riderLocationStream.listen(
+      //   (payload) {
+      //     print(
+      //       'RIDER LOCATION: '
+      //       '${payload.latitude}, ${payload.longitude}',
+      //     );
+      //
+      //     add(RiderLocationUpdatedEvent(payload));
+      //   },
+      //   onError: (error, stackTrace) {
+      //     print('LOCATION STREAM ERROR: $error');
+      //     print(stackTrace);
+      //   },
+      // );
 
       print(event.orderId);
       // Now subscribe to the server-side SignalR group
@@ -668,7 +732,9 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     emit(state.copyWith(status: OrderSubmissionStatus.pageLoading));
 
     try {
-      final result = await _orderRepository.getOrderTrackInfo(Id: event.orderId);
+      final result = await _orderRepository.getOrderTrackInfo(
+        Id: event.orderId,
+      );
 
       result.fold(
         (failure) => emit(
@@ -698,5 +764,112 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         ),
       );
     }
+  }
+
+  Future<void> _onSubscribeOrderTracking(
+    SubscribeOrderTrackingEvent event,
+    Emitter<OrderState> emit,
+  ) async {
+    try {
+      await _snapshotSubscription?.cancel();
+      await _locationSubscription?.cancel();
+
+      final accessToken = await _getAccessToken();
+
+      if (accessToken == null || accessToken.isEmpty) {
+        emit(
+          state.copyWith(
+            status: OrderSubmissionStatus.failure,
+            errorMessage: 'Authentication token is unavailable.',
+          ),
+        );
+        return;
+      }
+
+      await _trackingHub.connect(
+        baseUrl: AppConstants.actualUrl,
+        token: accessToken,
+      );
+
+      _snapshotSubscription = _trackingHub.snapshotStream.listen(
+        (snapshot) {
+          print(
+            'TRACKING SNAPSHOT RECEIVED: '
+            '${snapshot.orderId}',
+          );
+
+          add(TrackingSnapshotReceivedEvent(snapshot));
+        },
+        onError: (error, stackTrace) {
+          print('TRACKING SNAPSHOT ERROR: $error');
+          print(stackTrace);
+        },
+      );
+
+      _locationSubscription = _trackingHub.riderLocationStream.listen(
+        (payload) {
+          print(
+            'RIDER LOCATION: '
+            '${payload.latitude}, '
+            '${payload.longitude}',
+          );
+
+          add(RiderLocationUpdatedEvent(payload));
+        },
+        onError: (error, stackTrace) {
+          print('RIDER LOCATION ERROR: $error');
+          print(stackTrace);
+        },
+      );
+
+      // Now invoke SubscribeOrder on the TrackingHub.
+      await _trackingHub.subscribeOrder(event.orderId);
+
+      print(
+        'Successfully subscribed to tracking '
+        '${event.orderId}',
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: OrderSubmissionStatus.failure,
+          errorMessage: e.toString(),
+        ),
+      );
+    }
+  }
+
+  void _onTrackingSnapshotReceived(
+    TrackingSnapshotReceivedEvent event,
+    Emitter<OrderState> emit,
+  ) {
+    final snapshot = event.snapshot;
+
+    emit(
+      state.copyWith(
+        status: OrderSubmissionStatus.success,
+        // orderTrackingDto: snapshot,
+        riderLatitude: snapshot.riderLocation?.latitude,
+        riderLongitude: snapshot.riderLocation?.longitude,
+      ),
+    );
+  }
+
+  void _onRiderLocationUpdated(
+    RiderLocationUpdatedEvent event,
+    Emitter<OrderState> emit,
+  ) {
+    final payload = event.payload;
+
+    emit(
+      state.copyWith(
+        riderLatitude: payload.latitude,
+        riderLongitude: payload.longitude,
+      ),
+    );
+  }
+
+  Future<String?> _getAccessToken() async {
+    return await _storage.read(key: 'access_token');
   }
 }

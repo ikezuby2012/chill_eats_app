@@ -32,6 +32,7 @@ import 'package:uber_eats/features/user/home/presentation/bloc/user_home_bloc.da
 import 'package:uber_eats/features/user/menuItem/data/repositories/menu_item_repository.dart';
 import 'package:uber_eats/features/user/menuItem/presentation/bloc/menu_item_bloc.dart';
 import 'package:uber_eats/features/user/orders/data/datasource/order_hub_datasource.dart';
+import 'package:uber_eats/features/user/orders/data/datasource/tracking_hub_data_source.dart';
 import 'package:uber_eats/features/user/orders/data/repositories/order_repository.dart';
 import 'package:uber_eats/features/user/orders/presentation/bloc/order_bloc.dart';
 import 'package:uber_eats/features/user/search/presentation/bloc/search_bloc.dart';
@@ -80,6 +81,9 @@ void setupDi() {
 
   _sl.registerLazySingleton<PaymentHubDataSource>(() => PaymentHubDataSource());
   _sl.registerLazySingleton<OrderHubDataSource>(() => OrderHubDataSource());
+  _sl.registerLazySingleton<TrackingHubDatasource>(
+    () => TrackingHubDatasource(),
+  );
 
   _sl.registerLazySingleton<FavoritesService>(() => FavoritesService());
 
@@ -91,6 +95,7 @@ void setupDi() {
       notificationRepository: _sl<NotificationRepository>(),
       hub: _sl<PaymentHubDataSource>(),
       orderHub: _sl<OrderHubDataSource>(),
+      trackingHub: _sl<TrackingHubDatasource>(),
     ),
   );
   _sl.registerFactory<RestaurantBloc>(
@@ -116,7 +121,11 @@ void setupDi() {
   );
   _sl.registerFactory<AddressBloc>(() => AddressBloc(api: _sl<ApiClient>()));
   _sl.registerFactory<OrderBloc>(
-    () => OrderBloc(_sl<OrderRepository>(), _sl<OrderHubDataSource>()),
+    () => OrderBloc(
+      _sl<OrderRepository>(),
+      _sl<OrderHubDataSource>(), _sl<FlutterSecureStorage>(),
+      trackingHub: _sl<TrackingHubDatasource>(),
+    ),
   );
   _sl.registerFactory<PaymentBloc>(
     () => PaymentBloc(_sl<PaymentRepository>(), _sl<PaymentHubDataSource>()),

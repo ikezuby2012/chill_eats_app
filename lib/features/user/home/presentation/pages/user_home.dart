@@ -507,7 +507,7 @@ class _SegmentedTabs extends StatelessWidget {
 
   const _SegmentedTabs({required this.ctrl, required this.isDark});
 
-  static const _labels = ['Delivery', 'Pickup', 'Dine-in'];
+  static const _labels = ['For You', 'Nearby', 'Dine-in'];
 
   @override
   Widget build(BuildContext context) {

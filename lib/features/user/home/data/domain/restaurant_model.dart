@@ -108,8 +108,8 @@ class RestaurantDto {
   String get deliveryFeeLabel {
     if (deliveryFeeMin == 0) return 'Free delivery';
     if (deliveryFeeMin == deliveryFeeMax)
-      return '\$${deliveryFeeMin.toStringAsFixed(2)}';
-    return '\$${deliveryFeeMin.toStringAsFixed(0)}–\$${deliveryFeeMax.toStringAsFixed(0)}';
+      return '₦${deliveryFeeMin.toStringAsFixed(2)}';
+    return '₦${deliveryFeeMin.toStringAsFixed(0)}–₦${deliveryFeeMax.toStringAsFixed(0)}';
   }
 
   String get deliveryTimeLabel => '$estDeliveryMin–$estDeliveryMax min';

@@ -8,6 +8,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:uber_eats/core/constants/app_constants.dart';
 import 'package:uber_eats/core/models/address_dto.dart';
 import 'package:uber_eats/core/theme/app_theme.dart';
+import 'package:uber_eats/core/widgets/app_loader.dart';
+import 'package:uber_eats/core/widgets/app_snackbar.dart';
 import 'package:uber_eats/features/user/home/data/entities/building_type.dart';
 import 'package:uber_eats/features/user/home/presentation/bloc/address_bloc.dart';
 import 'package:uber_eats/features/user/home/presentation/tabs/address_label_field.dart';
@@ -18,8 +20,10 @@ class CreateNewAddressPage extends StatefulWidget {
   final AddressDto? userAddress;
 
   const CreateNewAddressPage({super.key, this.placeId, this.userAddress})
-      : assert(placeId != null || userAddress !=
-      null, 'You must provide either a placeId or an existing address model');
+    : assert(
+        placeId != null || userAddress != null,
+        'You must provide either a placeId or an existing address model',
+      );
 
   @override
   State<CreateNewAddressPage> createState() => _CreateNewAddressPageState();
@@ -72,7 +76,7 @@ class _CreateNewAddressPageState extends State<CreateNewAddressPage> {
       if (addr.buildingType != null && addr.buildingType!.isNotEmpty) {
         try {
           _buildingType = BuildingType.values.firstWhere(
-                (e) => e.name.toLowerCase() == addr.buildingType!.toLowerCase(),
+            (e) => e.name.toLowerCase() == addr.buildingType!.toLowerCase(),
           );
         } catch (_) {
           _buildingType = null;
@@ -81,13 +85,12 @@ class _CreateNewAddressPageState extends State<CreateNewAddressPage> {
 
       if (addr.buildingDetails != null) {
         _capturedSubFields = addr.buildingDetails!.map(
-              (key, value) => MapEntry(key, value.toString()),
+          (key, value) => MapEntry(key, value.toString()),
         );
       }
     } else {
       _onFetchGeoInfoByPlaceId(widget.placeId!);
     }
-
   }
 
   Future<void> _onFetchGeoInfoByPlaceId(String placeId) async {
@@ -100,7 +103,7 @@ class _CreateNewAddressPageState extends State<CreateNewAddressPage> {
           headers: {
             "X-Goog-Api-Key": AppConstants.googleMapsApiKey,
             "X-Goog-FieldMask":
-            "displayName,formattedAddress,location,addressComponents",
+                "displayName,formattedAddress,location,addressComponents",
           },
         ),
       );
@@ -173,7 +176,7 @@ class _CreateNewAddressPageState extends State<CreateNewAddressPage> {
       case 'instruction':
         Future.delayed(
           const Duration(milliseconds: 80),
-              () => _instructionFocus.requestFocus(),
+          () => _instructionFocus.requestFocus(),
         );
     }
   }
@@ -185,9 +188,7 @@ class _CreateNewAddressPageState extends State<CreateNewAddressPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme
-        .of(context)
-        .brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final bg = isDark ? const Color(0xFF111111) : const Color(0xFFF8F8F8);
     final cardBg = isDark ? const Color(0xFF1C1C1C) : Colors.white;
@@ -201,20 +202,20 @@ class _CreateNewAddressPageState extends State<CreateNewAddressPage> {
     return BlocConsumer<AddressBloc, AddressState>(
       listener: (context, state) {
         if (state.status == AddressSubmissionStatus.success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Address Saved Successfully!'),
-              backgroundColor: Colors.green,
-            ),
+          AppSnackBar.show(
+            context,
+            "Address Saved Successfully!",
+            type: AppToastType.success,
+            duration: const Duration(seconds: 8),
           );
           Navigator.of(context).pop();
         }
         if (state.status == AddressSubmissionStatus.failure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.errorMessage ?? 'An error occurred'),
-              backgroundColor: Colors.red,
-            ),
+          AppSnackBar.show(
+            context,
+            state.errorMessage ?? "Unable to create Order",
+            type: AppToastType.error,
+            duration: const Duration(seconds: 8),
           );
         }
       },
@@ -244,409 +245,373 @@ class _CreateNewAddressPageState extends State<CreateNewAddressPage> {
           ),
           body: _isSearching
               ? const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          )
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                )
               : (_lat == null || _lng == null)
               ? const Center(child: Text("Failed to parse coordinates."))
               : Stack(
-            children: [
-              SafeArea(
-                child: Form(
-                  key: _formKey,
-                  child: ListView(
-                    keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: EdgeInsets.only(
-                      bottom:
-                      MediaQuery
-                          .of(context)
-                          .viewInsets
-                          .bottom + 24,
-                    ),
-                    children: [
-                      SizedBox(
-                        height: 280,
-                        child: _AddressMapSection(
-                          isDark: isDark,
-                          lat: _lat!,
-                          lng: _lng!,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SafeArea(
+                      child: Form(
+                        key: _formKey,
+                        child: ListView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: EdgeInsets.only(
+                            bottom:
+                                MediaQuery.of(context).viewInsets.bottom + 24,
+                          ),
                           children: [
-                            const SizedBox(height: 16),
-
-                            // ── Section header ─────────────────────────────────────────
-                            const Padding(
-                              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                              child: Text(
-                                'SELECTED ADDRESS',
-                                style: TextStyle(
-                                  color: AppColors.textGrey,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.0,
-                                ),
+                            SizedBox(
+                              height: 280,
+                              child: _AddressMapSection(
+                                isDark: isDark,
+                                lat: _lat!,
+                                lng: _lng!,
                               ),
                             ),
-
-                            Container(
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: AppColors.darkCard,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: AppColors.darkBorder,
-                                ),
-                              ),
-                              child: Row(
-                                crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  const SizedBox(height: 16),
+
+                                  // ── Section header ─────────────────────────────────────────
                                   const Padding(
-                                    padding: EdgeInsets.only(top: 2),
-                                    child: Icon(
-                                      Icons.location_on_rounded,
-                                      size: 18,
-                                      color: AppColors.textGrey,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
+                                    padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
                                     child: Text(
-                                      '$_street $_city, $_state,\n'
-                                          '$_postalCode',
-                                      style: const TextStyle(
-                                        fontSize: 13,
+                                      'SELECTED ADDRESS',
+                                      style: TextStyle(
                                         color: AppColors.textGrey,
-                                        height: 1.5,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.0,
                                       ),
                                     ),
                                   ),
+
+                                  Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.darkCard,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: AppColors.darkBorder,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Padding(
+                                          padding: EdgeInsets.only(top: 2),
+                                          child: Icon(
+                                            Icons.location_on_rounded,
+                                            size: 18,
+                                            color: AppColors.textGrey,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            '$_street $_city, $_state,\n'
+                                            '$_postalCode',
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              color: AppColors.textGrey,
+                                              height: 1.5,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 12),
+
+                                  // ── Editable fields ────────────────────────────────────────
+                                  _EditableRow(
+                                    label:
+                                        'instruction for every delivery person',
+                                    value: _instructionCtrl.text,
+                                    ctrl: _instructionCtrl,
+                                    focusNode: _instructionFocus,
+                                    isEditing: _editingField == 'instruction',
+                                    isDark: false,
+                                    onEditTap: () =>
+                                        _startEditing('instruction'),
+                                    onDone: _stopEditing,
+                                    bgColor: AppColors.darkCard,
+                                    divColor: AppColors.darkBorder,
+                                    textColor: AppColors.textGrey,
+                                    hintColor: AppColors.textGreyLight,
+                                    iconColor: AppColors.accent,
+                                  ),
+
+                                  const SizedBox(height: 4),
+
+                                  BuildingTypeField(
+                                    selected: _buildingType,
+                                    onChanged: (type, subFields) {
+                                      setState(() {
+                                        _buildingType = type;
+                                        _capturedSubFields = subFields;
+                                      });
+
+                                      print(
+                                        "Building Type: ${type.label} | Map Payload: $_capturedSubFields",
+                                      );
+                                    },
+                                    bgColor: cardBg,
+                                    borderColor: borderColor,
+                                    textColor: textPrimary,
+                                    hintColor: textSec,
+                                    iconColor: accent,
+                                  ),
+
+                                  const SizedBox(height: 4),
+
+                                  AddressLabelField(
+                                    bgColor: cardBg,
+                                    borderColor: borderColor,
+                                    textColor: textPrimary,
+                                    hintColor: textSec,
+                                    accentColor: accent,
+                                    onChanged: (labelType, labelTextString) {
+                                      setState(() {
+                                        _addressLabelType = labelType;
+                                        _resolvedLabelString =
+                                            labelTextString; // Holds final text (e.g., "Home", "Work", or "Gym")
+                                      });
+
+                                      print(
+                                        "Label Type Selected: $labelType | Saved Text Context: $_resolvedLabelString",
+                                      );
+                                    },
+                                  ),
+
+                                  const SizedBox(height: 24),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
+                                    child: OutlinedButton(
+                                      onPressed:
+                                          state.status ==
+                                              AddressSubmissionStatus.loading
+                                          ? null
+                                          : () {
+                                              if (_buildingType == null) {
+                                                AppSnackBar.show(
+                                                  context,
+                                                  "Please choose a building type",
+                                                  type: AppToastType.warning,
+                                                  duration: const Duration(
+                                                    seconds: 5,
+                                                  ),
+                                                );
+                                                return;
+                                              }
+
+                                              if (_formKey.currentState!
+                                                  .validate()) {
+                                                if (_isEditMode) {
+                                                  context.read<AddressBloc>().add(
+                                                    UpdateSavedAddressEvent(
+                                                      id: widget
+                                                          .userAddress!
+                                                          .id,
+                                                      street: _street,
+                                                      city: _city,
+                                                      state: _state,
+                                                      country: _country,
+                                                      postalCode: _postalCode,
+                                                      lat: _lat!,
+                                                      lng: _lng!,
+                                                      instructions:
+                                                          _instructionCtrl.text,
+                                                      buildingType:
+                                                          _buildingType?.name ??
+                                                          "",
+                                                      buildingDetails:
+                                                          _capturedSubFields,
+                                                      addressLabel:
+                                                          _resolvedLabelString,
+                                                      isDefault:
+                                                          false, // Or pass through widget.address!.isDefault
+                                                    ),
+                                                  );
+                                                } else {
+                                                  context.read<AddressBloc>().add(
+                                                    SaveAddressToServerEvent(
+                                                      street: _street,
+                                                      city: _city,
+                                                      state: _state,
+                                                      country: _country,
+                                                      postalCode: _postalCode,
+                                                      lat: _lat!,
+                                                      lng: _lng!,
+                                                      instructions:
+                                                          _instructionCtrl.text,
+                                                      buildingType:
+                                                          _buildingType?.name ??
+                                                          "",
+                                                      buildingDetails:
+                                                          _capturedSubFields,
+                                                      addressLabel:
+                                                          _resolvedLabelString,
+                                                      isDefault: false,
+                                                    ),
+                                                  );
+                                                }
+                                              }
+                                            },
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(
+                                          color: Color(0xFFDDDDDD),
+                                        ),
+                                        minimumSize: const Size(
+                                          double.infinity,
+                                          50,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        _isEditMode
+                                            ? 'Update Address'
+                                            : 'Save Address',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                          color: AppColors.textGrey,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 10),
+                                  // space for bottom button
                                 ],
                               ),
                             ),
 
-                            const SizedBox(height: 12),
-
-                            // ── Editable fields ────────────────────────────────────────
-                            _EditableRow(
-                              label:
-                              'instruction for every delivery person',
-                              value: _instructionCtrl.text,
-                              ctrl: _instructionCtrl,
-                              focusNode: _instructionFocus,
-                              isEditing: _editingField == 'instruction',
-                              isDark: false,
-                              onEditTap: () =>
-                                  _startEditing('instruction'),
-                              onDone: _stopEditing,
-                              bgColor: AppColors.darkCard,
-                              divColor: AppColors.darkBorder,
-                              textColor: AppColors.textGrey,
-                              hintColor: AppColors.textGreyLight,
-                              iconColor: AppColors.accent,
-                            ),
-
-                            const SizedBox(height: 4),
-
-                            BuildingTypeField(
-                              selected: _buildingType,
-                              onChanged: (type, subFields) {
-                                setState(() {
-                                  _buildingType = type;
-                                  _capturedSubFields = subFields;
-                                });
-
-                                print(
-                                  "Building Type: ${type
-                                      .label} | Map Payload: $_capturedSubFields",
-                                );
-                              },
-                              bgColor: cardBg,
-                              borderColor: borderColor,
-                              textColor: textPrimary,
-                              hintColor: textSec,
-                              iconColor: accent,
-                            ),
-
-                            const SizedBox(height: 4),
-
-                            AddressLabelField(
-                              bgColor: cardBg,
-                              borderColor: borderColor,
-                              textColor: textPrimary,
-                              hintColor: textSec,
-                              accentColor: accent,
-                              onChanged: (labelType, labelTextString) {
-                                setState(() {
-                                  _addressLabelType = labelType;
-                                  _resolvedLabelString =
-                                      labelTextString; // Holds final text (e.g., "Home", "Work", or "Gym")
-                                });
-
-                                print(
-                                  "Label Type Selected: $labelType | Saved Text Context: $_resolvedLabelString",
-                                );
-                              },
-                            ),
-
-                            const SizedBox(height: 24),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+                            Container(
+                              padding: EdgeInsets.fromLTRB(
+                                16,
+                                12,
+                                16,
+                                MediaQuery.of(context).padding.bottom + 12,
                               ),
-                              child: OutlinedButton(
-                                onPressed:
-                                state.status ==
-                                    AddressSubmissionStatus.loading
-                                    ? null
-                                    : () {
-                                  if (_buildingType == null) {
-                                    ScaffoldMessenger.of(
-                                      context,
-                                    ).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Please choose a building type',
-                                        ),
-                                      ),
-                                    );
-                                    return;
-                                  }
+                              color: Colors.transparent,
+                              child: SizedBox(
+                                height: 52,
+                                child: ElevatedButton(
+                                  onPressed:
+                                      state.status ==
+                                          AddressSubmissionStatus.loading
+                                      ? null
+                                      : () {
+                                          if (_buildingType == null) {
+                                            AppSnackBar.show(
+                                              context,
+                                              "Please choose a building type",
+                                              type: AppToastType.warning,
+                                              duration: const Duration(
+                                                seconds: 8,
+                                              ),
+                                            );
+                                            return;
+                                          }
 
-                                  if (_formKey.currentState!
-                                      .validate()) {
-                                    if (_isEditMode) {
-                                      context.read<AddressBloc>().add(
-                                        UpdateSavedAddressEvent(
-                                          id: widget.userAddress!.id,
-                                          street: _street,
-                                          city: _city,
-                                          state: _state,
-                                          country: _country,
-                                          postalCode: _postalCode,
-                                          lat: _lat!,
-                                          lng: _lng!,
-                                          instructions: _instructionCtrl.text,
-                                          buildingType: _buildingType?.name ?? "",
-                                          buildingDetails: _capturedSubFields,
-                                          addressLabel: _resolvedLabelString,
-                                          isDefault: false, // Or pass through widget.address!.isDefault
-                                        ),
-                                      );
-                                    } else {
-
-                                      context.read<AddressBloc>().add(
-                                        SaveAddressToServerEvent(
-                                          street: _street,
-                                          city: _city,
-                                          state: _state,
-                                          country: _country,
-                                          postalCode: _postalCode,
-                                          lat: _lat!,
-                                          lng: _lng!,
-                                          instructions: _instructionCtrl.text,
-                                          buildingType: _buildingType?.name ?? "",
-                                          buildingDetails: _capturedSubFields,
-                                          addressLabel: _resolvedLabelString,
-                                          isDefault: false,
-                                        ),
-                                      );
-                                    }
-                                  }
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(
-                                    color: Color(0xFFDDDDDD),
-                                  ),
-                                  minimumSize: const Size(
-                                    double.infinity,
-                                    50,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      12,
+                                          if (_formKey.currentState!
+                                              .validate()) {
+                                            if (_isEditMode) {
+                                              context.read<AddressBloc>().add(
+                                                UpdateSavedAddressEvent(
+                                                  id: widget.userAddress!.id,
+                                                  street: _street,
+                                                  city: _city,
+                                                  state: _state,
+                                                  country: _country,
+                                                  postalCode: _postalCode,
+                                                  lat: _lat!,
+                                                  lng: _lng!,
+                                                  instructions:
+                                                      _instructionCtrl.text,
+                                                  buildingType:
+                                                      _buildingType?.name ?? "",
+                                                  buildingDetails:
+                                                      _capturedSubFields,
+                                                  addressLabel:
+                                                      _resolvedLabelString,
+                                                  isDefault: true,
+                                                ),
+                                              );
+                                            } else {
+                                              context.read<AddressBloc>().add(
+                                                SaveAddressToServerEvent(
+                                                  street: _street,
+                                                  city: _city,
+                                                  state: _state,
+                                                  country: _country,
+                                                  postalCode: _postalCode,
+                                                  lat: _lat!,
+                                                  lng: _lng!,
+                                                  instructions:
+                                                      _instructionCtrl.text,
+                                                  buildingType:
+                                                      _buildingType?.name ?? "",
+                                                  buildingDetails:
+                                                      _capturedSubFields,
+                                                  addressLabel:
+                                                      _resolvedLabelString,
+                                                  isDefault: true,
+                                                ),
+                                              );
+                                            }
+                                          }
+                                        },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primaryDark,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
-                                ),
-                                child: Text(
-                                  _isEditMode ? 'Update Address' : 'Save Address',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15,
-                                    color: AppColors.textGrey,
+                                  child: const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.location_on_rounded, size: 18),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Use this Address',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
-
-                            const SizedBox(height: 10),
-                            // space for bottom button
                           ],
                         ),
                       ),
-
-                      Container(
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          12,
-                          16,
-                          MediaQuery
-                              .of(context)
-                              .padding
-                              .bottom + 12,
-                        ),
-                        color: Colors.transparent,
-                        child: SizedBox(
-                          height: 52,
-                          child: ElevatedButton(
-                            onPressed:
-                            state.status ==
-                                AddressSubmissionStatus.loading
-                                ? null
-                                : () {
-                              if (_buildingType == null) {
-                                ScaffoldMessenger.of(
-                                  context,
-                                ).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Please choose a building type',
-                                    ),
-                                  ),
-                                );
-                                return;
-                              }
-
-                              if (_formKey.currentState!
-                                  .validate()) {
-                                if (_isEditMode) {
-                                  context.read<AddressBloc>().add(
-                                    UpdateSavedAddressEvent(
-                                      id: widget.userAddress!.id,
-                                      street: _street,
-                                      city: _city,
-                                      state: _state,
-                                      country: _country,
-                                      postalCode: _postalCode,
-                                      lat: _lat!,
-                                      lng: _lng!,
-                                      instructions: _instructionCtrl.text,
-                                      buildingType: _buildingType?.name ?? "",
-                                      buildingDetails: _capturedSubFields,
-                                      addressLabel: _resolvedLabelString,
-                                      isDefault: true,
-                                    ),
-                                  );
-                                } else {
-                                  context.read<AddressBloc>().add(
-                                    SaveAddressToServerEvent(
-                                      street: _street,
-                                      city: _city,
-                                      state: _state,
-                                      country: _country,
-                                      postalCode: _postalCode,
-                                      lat: _lat!,
-                                      lng: _lng!,
-                                      instructions: _instructionCtrl.text,
-                                      buildingType: _buildingType?.name ?? "",
-                                      buildingDetails: _capturedSubFields,
-                                      addressLabel: _resolvedLabelString,
-                                      isDefault: true,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryDark,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.location_on_rounded, size: 18),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Use this Address',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              if (isLoading)
-                Positioned.fill(
-                  child: Container(
-                    // Dim the background screen out slightly
-                    color: Colors.black.withOpacity(0.4),
-                    child: Center(
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween<double>(begin: 0.0, end: 1.0),
-                        duration: const Duration(milliseconds: 250),
-                        builder: (context, value, child) {
-                          return Opacity(opacity: value, child: child);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.darkCard
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.15),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-
-                              const _AnimatedLoadingIcon(),
-
-                              const SizedBox(height: 16),
-                              Text(
-                                'Saving your address...',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? Colors.white
-                                      : AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                     ),
-                  ),
+
+                    if (isLoading)
+                      AppLoader.overlay(label: "Saving your address..."),
+                  ],
                 ),
-            ],
-          ),
         );
       },
     );
@@ -682,8 +647,7 @@ class _AddressMapSectionState extends State<_AddressMapSection>
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )
-      ..repeat(reverse: true);
+    )..repeat(reverse: true);
     _pulse = Tween<double>(
       begin: 0.4,
       end: 1.0,
@@ -725,31 +689,30 @@ class _AddressMapSectionState extends State<_AddressMapSection>
               ),
               AnimatedBuilder(
                 animation: _pulse,
-                builder: (_, __) =>
-                    CircleLayer(
-                      circles: [
-                        CircleMarker(
-                          point: _center,
-                          radius: 22 + (_pulse.value * 14),
-                          color: const Color(
-                            0xFF1A1A1A,
-                          ).withOpacity(0.06 * _pulse.value),
-                          borderColor: const Color(
-                            0xFF1A1A1A,
-                          ).withOpacity(0.25 * _pulse.value),
-                          borderStrokeWidth: 1.5,
-                          useRadiusInMeter: false,
-                        ),
-                        CircleMarker(
-                          point: _center,
-                          radius: 10,
-                          color: const Color(0xFF1A1A1A).withOpacity(0.15),
-                          borderColor: Colors.black,
-                          borderStrokeWidth: 2,
-                          useRadiusInMeter: false,
-                        ),
-                      ],
+                builder: (_, __) => CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: _center,
+                      radius: 22 + (_pulse.value * 14),
+                      color: const Color(
+                        0xFF1A1A1A,
+                      ).withOpacity(0.06 * _pulse.value),
+                      borderColor: const Color(
+                        0xFF1A1A1A,
+                      ).withOpacity(0.25 * _pulse.value),
+                      borderStrokeWidth: 1.5,
+                      useRadiusInMeter: false,
                     ),
+                    CircleMarker(
+                      point: _center,
+                      radius: 10,
+                      color: const Color(0xFF1A1A1A).withOpacity(0.15),
+                      borderColor: Colors.black,
+                      borderStrokeWidth: 2,
+                      useRadiusInMeter: false,
+                    ),
+                  ],
+                ),
               ),
               MarkerLayer(
                 markers: [
@@ -913,8 +876,7 @@ class _AnimatedLoadingIconState extends State<_AnimatedLoadingIcon>
     _rotationCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
-    )
-      ..repeat(); // Loop infinitely while mounted
+    )..repeat(); // Loop infinitely while mounted
   }
 
   @override

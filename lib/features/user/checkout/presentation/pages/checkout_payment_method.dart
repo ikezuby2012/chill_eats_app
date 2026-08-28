@@ -554,6 +554,7 @@ class _CreatePaymentScreenState extends State<CreatePaymentScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _descController.dispose();
+
     super.dispose();
   }
 
@@ -583,11 +584,11 @@ class _CreatePaymentScreenState extends State<CreatePaymentScreen> {
         BlocListener<PaymentBloc, PaymentState>(
           listenWhen: (prev, curr) => prev.status != curr.status,
           listener: (context, state) {
-            print("Listener fired");
-            print(state.status);
+            print("Payment listener fired");
+            print("Payment status: ${state.status}");
 
             if (state.status == PaymentStatus.success) {
-              print("SUCCESS");
+              print("PAYMENT SUCCESS");
               Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => BlocProvider.value(
@@ -629,11 +630,6 @@ class _CreatePaymentScreenState extends State<CreatePaymentScreen> {
           }
         },
         builder: (context, orderState) {
-          if (orderState.status == OrderSubmissionStatus.pageLoading ||
-              orderState.createdOrder == null) {
-            return const RestaurantPageLoading();
-          }
-
           if (orderState.status == OrderSubmissionStatus.failure) {
             return Scaffold(
               backgroundColor: isDark
@@ -643,12 +639,18 @@ class _CreatePaymentScreenState extends State<CreatePaymentScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.error_outline, color: Colors.white54),
+                    const Icon(
+                      Icons.error_outline,
+                      color: Colors.white54,
+                      size: 40,
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       orderState.errorMessage ?? "Something went wrong",
                       style: const TextStyle(color: Colors.white),
+                      textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: 8),
                     TextButton(
                       onPressed: () {
                         context.read<OrderBloc>().add(
@@ -661,6 +663,10 @@ class _CreatePaymentScreenState extends State<CreatePaymentScreen> {
                 ),
               ),
             );
+          }
+
+          if (orderState.createdOrder == null) {
+            return const RestaurantPageLoading();
           }
 
           final order = orderState.createdOrder!;

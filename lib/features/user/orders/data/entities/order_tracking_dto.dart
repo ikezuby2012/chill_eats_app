@@ -12,6 +12,12 @@ class OrderTrackingDto {
   final double? riderLatitude;
   final double? riderLongitude;
   final double? riderHeading;
+  final String? riderName;
+  final String? riderPlate;
+  final String? riderVehicle;
+  final String? riderVehicleImg;
+  final double? riderRating;
+  final String? riderImg;
   final double deliveryLatitude;
   final double deliveryLongitude;
   final String deliveryAddress;
@@ -33,6 +39,12 @@ class OrderTrackingDto {
     this.riderLatitude,
     this.riderLongitude,
     this.riderHeading,
+    this.riderName,
+    this.riderPlate,
+    this.riderVehicle,
+    this.riderVehicleImg,
+    this.riderRating,
+    this.riderImg,
     required this.deliveryLatitude,
     required this.deliveryLongitude,
     required this.deliveryAddress,
@@ -62,6 +74,20 @@ class OrderTrackingDto {
       riderHeading: json['riderHeading'] != null
           ? (json['riderHeading'] as num).toDouble()
           : null,
+      riderName: json['riderName'] != null ? json['riderName'] as String : "",
+      riderPlate: json['riderPlate'] != null
+          ? json['riderPlate'] as String
+          : "",
+      riderVehicle: json['riderVehicle'] != null
+          ? json['riderVehicle'] as String
+          : "",
+      riderVehicleImg: json['riderVehicleImg'] != null
+          ? json['riderVehicleImg'] as String
+          : "",
+      riderRating: json['riderRating'] != null
+          ? (json['riderRating'] as num).toDouble()
+          : null,
+      riderImg: json['riderImg'] != null ? json['riderImg'] as String : "",
       deliveryLatitude: (json['deliveryLatitude'] as num).toDouble(),
       deliveryLongitude: (json['deliveryLongitude'] as num).toDouble(),
       deliveryAddress: json['deliveryAddress'] as String,

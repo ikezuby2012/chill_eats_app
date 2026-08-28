@@ -52,7 +52,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     final secondaryTextColor = AppColors.textGrey;
 
     final orderLoading = context.select<OrderBloc, bool>(
-      (bloc) => bloc.state.status == OrderSubmissionStatus.loading,
+      (bloc) => bloc.state.status == OrderSubmissionStatus.creating,
     );
 
     return MultiBlocListener(
@@ -63,8 +63,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             print("Listener fired");
             print(state.status);
 
-            if (state.status == OrderSubmissionStatus.success) {
-              print("SUCCESS");
+            if (state.status == OrderSubmissionStatus.orderCreated) {
+              print("ORDER CREATED");
               context.push('/checkout/payment/${state.createdOrder?.id}');
             }
 

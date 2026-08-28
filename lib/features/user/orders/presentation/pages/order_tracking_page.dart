@@ -4,10 +4,15 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:uber_eats/core/theme/app_theme.dart';
 import 'package:intl/intl.dart';
+import 'package:uber_eats/core/utils/extension.dart';
+import 'package:uber_eats/features/user/orders/data/entities/order_tracking_dto.dart';
+import 'package:uber_eats/features/user/orders/presentation/bloc/order_bloc.dart';
 
 enum TrackingStatus {
   orderPlaced, // order accepted, restaurant not yet cooking
@@ -17,56 +22,56 @@ enum TrackingStatus {
   delivered,
 }
 
-class TrackingData {
-  final TrackingStatus status;
-  final String arrivalTime; // e.g. "10:15"
-  final String latestArrivalTime; // e.g. "10:40"
-  final int progressStep; // 0-4 for the step bar
-  final LatLng? riderPosition;
-  final LatLng deliveryPosition;
-  final String? riderName;
-  final String? riderPlate;
-  final String? riderVehicle;
-  final String? riderAvatarUrl;
-  final double? riderRating;
-  final int? minutesAway;
-  final String address;
-  final String deliveryType;
-  final String instructions;
-  final String serviceType;
-  final String restaurantName;
-  final List<OrderItem> items;
-  final double total;
-
-  const TrackingData({
-    required this.status,
-    required this.arrivalTime,
-    required this.latestArrivalTime,
-    required this.progressStep,
-    this.riderPosition,
-    required this.deliveryPosition,
-    this.riderName,
-    this.riderPlate,
-    this.riderVehicle,
-    this.riderAvatarUrl,
-    this.riderRating,
-    this.minutesAway,
-    required this.address,
-    required this.deliveryType,
-    required this.instructions,
-    required this.serviceType,
-    required this.restaurantName,
-    required this.items,
-    required this.total,
-  });
-}
-
-class OrderItem {
-  final int qty;
-  final String name;
-
-  const OrderItem({required this.qty, required this.name});
-}
+// class TrackingData {
+//   final TrackingStatus status;
+//   final String arrivalTime; // e.g. "10:15"
+//   final String latestArrivalTime; // e.g. "10:40"
+//   final int progressStep; // 0-4 for the step bar
+//   final LatLng? riderPosition;
+//   final LatLng deliveryPosition;
+//   final String? riderName;
+//   final String? riderPlate;
+//   final String? riderVehicle;
+//   final String? riderAvatarUrl;
+//   final double? riderRating;
+//   final int? minutesAway;
+//   final String address;
+//   final String deliveryType;
+//   final String instructions;
+//   final String serviceType;
+//   final String restaurantName;
+//   final List<OrderItem> items;
+//   final double total;
+//
+//   const TrackingData({
+//     required this.status,
+//     required this.arrivalTime,
+//     required this.latestArrivalTime,
+//     required this.progressStep,
+//     this.riderPosition,
+//     required this.deliveryPosition,
+//     this.riderName,
+//     this.riderPlate,
+//     this.riderVehicle,
+//     this.riderAvatarUrl,
+//     this.riderRating,
+//     this.minutesAway,
+//     required this.address,
+//     required this.deliveryType,
+//     required this.instructions,
+//     required this.serviceType,
+//     required this.restaurantName,
+//     required this.items,
+//     required this.total,
+//   });
+// }
+//
+// class OrderItem {
+//   final int qty;
+//   final String name;
+//
+//   const OrderItem({required this.qty, required this.name});
+// }
 
 class OrderTrackingPage extends StatefulWidget {
   final String orderId;
@@ -78,161 +83,249 @@ class OrderTrackingPage extends StatefulWidget {
 }
 
 class _OrderTrackingPageState extends State<OrderTrackingPage> {
-  late TrackingData _data;
+  // late TrackingData _data;
+  //
+  // final List<TrackingData> _demoStages = const [
+  //   // 1. Order Placed
+  //   TrackingData(
+  //     status: TrackingStatus.orderPlaced,
+  //     arrivalTime: '10:25',
+  //     latestArrivalTime: '10:50',
+  //     progressStep: 0,
+  //     deliveryPosition: LatLng(37.8371, -122.2478),
+  //     address: 'Bay Area, San Francisco, California, USA',
+  //     deliveryType: 'Leave at door',
+  //     instructions:
+  //         'Please knock to let me know it has arrived and then leave it at the doorstep',
+  //     serviceType: 'Standard',
+  //     restaurantName: 'Subway, Warriors Arena Road',
+  //     items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
+  //     total: 13.18,
+  //   ),
+  //
+  //   // 2. Preparing
+  //   TrackingData(
+  //     status: TrackingStatus.preparing,
+  //     arrivalTime: '10:20',
+  //     latestArrivalTime: '10:45',
+  //     progressStep: 1,
+  //     deliveryPosition: LatLng(37.8371, -122.2478),
+  //     address: 'Bay Area, San Francisco, California, USA',
+  //     deliveryType: 'Leave at door',
+  //     instructions:
+  //         'Please knock to let me know it has arrived and then leave it at the doorstep',
+  //     serviceType: 'Standard',
+  //     restaurantName: 'Subway, Warriors Arena Road',
+  //     items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
+  //     total: 13.18,
+  //   ),
+  //
+  //   // 3. Ready For Pickup
+  //   TrackingData(
+  //     status: TrackingStatus.readyForPickup,
+  //     arrivalTime: '10:15',
+  //     latestArrivalTime: '10:40',
+  //     progressStep: 3,
+  //     riderPosition: LatLng(37.8600, -122.2750),
+  //     deliveryPosition: LatLng(37.8371, -122.2478),
+  //     riderName: 'Jonathan',
+  //     riderPlate: '7EL005',
+  //     riderVehicle: 'White Honda Civic',
+  //     riderRating: 0.95,
+  //     minutesAway: 2,
+  //     address: 'Bay Area, San Francisco, California, USA',
+  //     deliveryType: 'Leave at door',
+  //     instructions:
+  //         'Please knock to let me know it has arrived and then leave it at the doorstep',
+  //     serviceType: 'Standard',
+  //     restaurantName: 'Subway, Warriors Arena Road',
+  //     items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
+  //     total: 13.18,
+  //   ),
+  //
+  //   TrackingData(
+  //     status: TrackingStatus.almostThere,
+  //     arrivalTime: '10:12',
+  //     latestArrivalTime: '10:40',
+  //     progressStep: 3,
+  //     riderPosition: LatLng(37.8420, -122.2520),
+  //     deliveryPosition: LatLng(37.8371, -122.2478),
+  //     riderName: 'Jonathan',
+  //     riderPlate: '7EL005',
+  //     riderVehicle: 'White Honda Civic',
+  //     riderRating: 0.95,
+  //     minutesAway: 2,
+  //     address: 'Bay Area, San Francisco, California, USA',
+  //     deliveryType: 'Leave at door',
+  //     instructions:
+  //         'Please knock to let me know it has arrived and then leave it at the doorstep',
+  //     serviceType: 'Standard',
+  //     restaurantName: 'Subway, Warriors Arena Road',
+  //     items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
+  //     total: 13.18,
+  //   ),
+  //
+  //   // 4. Delivered
+  //   TrackingData(
+  //     status: TrackingStatus.delivered,
+  //     arrivalTime: '10:12',
+  //     latestArrivalTime: '10:40',
+  //     progressStep: 5,
+  //     deliveryPosition: LatLng(37.8371, -122.2478),
+  //     address: 'Bay Area, San Francisco, California, USA',
+  //     deliveryType: 'Leave at door',
+  //     instructions:
+  //         'Please knock to let me know it has arrived and then leave it at the doorstep',
+  //     serviceType: 'Standard',
+  //     restaurantName: 'Subway, Warriors Arena Road',
+  //     items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
+  //     total: 13.18,
+  //   ),
+  // ];
 
-  final List<TrackingData> _demoStages = const [
-    // 1. Order Placed
-    TrackingData(
-      status: TrackingStatus.orderPlaced,
-      arrivalTime: '10:25',
-      latestArrivalTime: '10:50',
-      progressStep: 0,
-      deliveryPosition: LatLng(37.8371, -122.2478),
-      address: 'Bay Area, San Francisco, California, USA',
-      deliveryType: 'Leave at door',
-      instructions:
-          'Please knock to let me know it has arrived and then leave it at the doorstep',
-      serviceType: 'Standard',
-      restaurantName: 'Subway, Warriors Arena Road',
-      items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
-      total: 13.18,
-    ),
-
-    // 2. Preparing
-    TrackingData(
-      status: TrackingStatus.preparing,
-      arrivalTime: '10:20',
-      latestArrivalTime: '10:45',
-      progressStep: 1,
-      deliveryPosition: LatLng(37.8371, -122.2478),
-      address: 'Bay Area, San Francisco, California, USA',
-      deliveryType: 'Leave at door',
-      instructions:
-          'Please knock to let me know it has arrived and then leave it at the doorstep',
-      serviceType: 'Standard',
-      restaurantName: 'Subway, Warriors Arena Road',
-      items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
-      total: 13.18,
-    ),
-
-    // 3. Ready For Pickup
-    TrackingData(
-      status: TrackingStatus.readyForPickup,
-      arrivalTime: '10:15',
-      latestArrivalTime: '10:40',
-      progressStep: 3,
-      riderPosition: LatLng(37.8600, -122.2750),
-      deliveryPosition: LatLng(37.8371, -122.2478),
-      riderName: 'Jonathan',
-      riderPlate: '7EL005',
-      riderVehicle: 'White Honda Civic',
-      riderRating: 0.95,
-      minutesAway: 2,
-      address: 'Bay Area, San Francisco, California, USA',
-      deliveryType: 'Leave at door',
-      instructions:
-          'Please knock to let me know it has arrived and then leave it at the doorstep',
-      serviceType: 'Standard',
-      restaurantName: 'Subway, Warriors Arena Road',
-      items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
-      total: 13.18,
-    ),
-
-    TrackingData(
-      status: TrackingStatus.almostThere,
-      arrivalTime: '10:12',
-      latestArrivalTime: '10:40',
-      progressStep: 3,
-      riderPosition: LatLng(37.8420, -122.2520),
-      deliveryPosition: LatLng(37.8371, -122.2478),
-      riderName: 'Jonathan',
-      riderPlate: '7EL005',
-      riderVehicle: 'White Honda Civic',
-      riderRating: 0.95,
-      minutesAway: 2,
-      address: 'Bay Area, San Francisco, California, USA',
-      deliveryType: 'Leave at door',
-      instructions:
-      'Please knock to let me know it has arrived and then leave it at the doorstep',
-      serviceType: 'Standard',
-      restaurantName: 'Subway, Warriors Arena Road',
-      items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
-      total: 13.18,
-    ),
-
-    // 4. Delivered
-    TrackingData(
-      status: TrackingStatus.delivered,
-      arrivalTime: '10:12',
-      latestArrivalTime: '10:40',
-      progressStep: 5,
-      deliveryPosition: LatLng(37.8371, -122.2478),
-      address: 'Bay Area, San Francisco, California, USA',
-      deliveryType: 'Leave at door',
-      instructions:
-          'Please knock to let me know it has arrived and then leave it at the doorstep',
-      serviceType: 'Standard',
-      restaurantName: 'Subway, Warriors Arena Road',
-      items: [OrderItem(qty: 1, name: 'Cantina Crispy Chicken')],
-      total: 13.18,
-    ),
-  ];
-
-  Timer? _simulationTimer;
+  // Timer? _simulationTimer;
   bool _itemsExpanded = false;
-  int _currentStageIndex = 0;
+
+  // int _currentStageIndex = 0;
 
   @override
   void initState() {
     super.initState();
     // Simulate rider arriving after 5 seconds for demo purposes
-    _data = _demoStages[0];
+    // _data = _demoStages[0];
+    //
+    // // Periodically transition to next status every 4 seconds
+    // _simulationTimer = Timer.periodic(const Duration(seconds: 8), (timer) {
+    //   if (!mounted) return;
+    //
+    //   if (_currentStageIndex < _demoStages.length - 1) {
+    //     setState(() {
+    //       _currentStageIndex++;
+    //       _data = _demoStages[_currentStageIndex];
+    //     });
+    //   } else {
+    //     // Stop timer once final status (Delivered) is reached
+    //     timer.cancel();
+    //   }
+    // });
 
-    // Periodically transition to next status every 4 seconds
-    _simulationTimer = Timer.periodic(const Duration(seconds: 8), (timer) {
-      if (!mounted) return;
-
-      if (_currentStageIndex < _demoStages.length - 1) {
-        setState(() {
-          _currentStageIndex++;
-          _data = _demoStages[_currentStageIndex];
-        });
-      } else {
-        // Stop timer once final status (Delivered) is reached
-        timer.cancel();
-      }
-    });
+    context.read<OrderBloc>()
+      ..add(SubscribeOrderTrackingEvent(widget.orderId))
+      ..add(GetOrderTrackInfoEvent(widget.orderId));
   }
 
   @override
   void dispose() {
-    _simulationTimer?.cancel();
+    // _simulationTimer?.cancel();
     super.dispose();
   }
 
-  String get _headline => switch (_data.status) {
-    TrackingStatus.orderPlaced => 'Order placed...',
-    TrackingStatus.preparing => 'Preparing your order...',
-    TrackingStatus.readyForPickup => "Rider on the Way...",
-    TrackingStatus.almostThere => 'Almost there...',
-    TrackingStatus.delivered => 'Delivered!',
-  };
+  TrackingStatus _trackingStatusFromOrder(OrderTrackingDto? tracking) {
+    if (tracking == null) {
+      return TrackingStatus.orderPlaced;
+    }
 
-  Widget _buildAnimationSection(TrackingStatus status) {
+    print(tracking.status.toLowerCase().replaceAll('_', ' '));
+
+    switch (tracking.status.toLowerCase().replaceAll('_', ' ')) {
+      case 'pending':
+      case 'awaiting payment':
+      case 'order placed':
+        return TrackingStatus.orderPlaced;
+
+      case 'preparing':
+        return TrackingStatus.preparing;
+
+      case 'ready for pickup':
+      case 'readyforpickup':
+        return TrackingStatus.readyForPickup;
+
+      case 'in transit':
+      case 'in_transit':
+      case 'out for delivery':
+        return TrackingStatus.almostThere;
+
+      case 'delivered':
+        return TrackingStatus.delivered;
+
+      default:
+        return TrackingStatus.orderPlaced;
+    }
+  }
+
+  String _headline(OrderTrackingDto? tracking) {
+    final status = _trackingStatusFromOrder(tracking);
+
+    return switch (status) {
+      TrackingStatus.orderPlaced => 'Order placed...',
+      TrackingStatus.preparing => 'Preparing your order...',
+      TrackingStatus.readyForPickup => 'Rider on the Way...',
+      TrackingStatus.almostThere => 'Almost there...',
+      TrackingStatus.delivered => 'Delivered!',
+    };
+  }
+
+  Widget _buildAnimationSection(OrderState state) {
+    final tracking = state.orderTrackingDto;
+
+    final status = _trackingStatusFromOrder(tracking);
+
+    print(status.name);
+
     switch (status) {
       case TrackingStatus.orderPlaced:
         return const _OrderPlacedAnimationSection();
+
       case TrackingStatus.preparing:
         return const _CookingAnimationSection();
+
       case TrackingStatus.readyForPickup:
         return const _ReadyForPickupAnimationSection();
+
       case TrackingStatus.delivered:
         return const _DeliveredViewSection();
+
       case TrackingStatus.almostThere:
-        return _data.riderPosition != null
-            ? _LiveMapSection(data: _data)
-            : const _ReadyForPickupAnimationSection();
+        return _buildLiveMap(state);
     }
+  }
+
+  Widget _buildLiveMap(OrderState state) {
+    final tracking = state.orderTrackingDto;
+
+    if (tracking == null) {
+      return const _ReadyForPickupAnimationSection();
+    }
+
+    final latitude = tracking.riderLatitude;
+    final longitude = tracking.riderLongitude;
+
+    if (latitude == null || longitude == null) {
+      return const _ReadyForPickupAnimationSection();
+    }
+
+    print("$latitude, $longitude");
+
+    return _LiveMapSection(
+      riderPosition: LatLng(latitude, longitude),
+      deliveryPosition: LatLng(
+        tracking.deliveryLatitude,
+        tracking.deliveryLongitude,
+      ),
+    );
+  }
+
+  Future<void> _refreshTracking() async {
+    final bloc = context.read<OrderBloc>();
+
+    bloc.add(GetOrderTrackInfoEvent(widget.orderId));
+
+    // Wait until the bloc finishes loading.
+    await bloc.stream.firstWhere(
+      (state) =>
+          state.status == OrderSubmissionStatus.success ||
+          state.status == OrderSubmissionStatus.failure,
+    );
   }
 
   @override
@@ -245,113 +338,477 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
         ? AppColors.textGreyDark
         : AppColors.textGreyLight;
 
+    return BlocConsumer<OrderBloc, OrderState>(
+      listenWhen: (previous, current) =>
+          previous.status != current.status ||
+          previous.orderTrackingDto != current.orderTrackingDto,
+      listener: (context, state) {
+        if (state.status == OrderSubmissionStatus.failure) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(state.errorMessage ?? 'Tracking connection failed'),
+            ),
+          );
+        }
+
+        if (state.orderTrackingDto != null) {
+          final tracking = state.orderTrackingDto!;
+
+          // Update other tracking information here if necessary.
+        }
+      },
+      buildWhen: (previous, current) =>
+          previous.riderLatitude != current.riderLatitude ||
+          previous.riderLongitude != current.riderLongitude ||
+          previous.orderTrackingDto != current.orderTrackingDto ||
+          previous.status != current.status,
+      builder: (context, state) {
+        final tracking = state.orderTrackingDto;
+
+        if (tracking == null) {
+          if (state.status == OrderSubmissionStatus.loading ||
+              state.status == OrderSubmissionStatus.pageLoading) {
+            return _buildLoadingScreen(backgroundColor, isDark);
+          }
+
+          if (state.status == OrderSubmissionStatus.failure) {
+            return _buildErrorScreen(
+              backgroundColor: backgroundColor,
+              message: state.errorMessage,
+              onRetry: () {
+                context.read<OrderBloc>().add(
+                  GetOrderTrackInfoEvent(widget.orderId),
+                );
+              },
+              isDark: isDark,
+            );
+          }
+          return _buildLoadingScreen(backgroundColor, isDark);
+        }
+        final status = _trackingStatusFromOrder(tracking);
+
+        // final riderPosition =
+        // state.riderLatitude != null && state.riderLongitude != null
+        //     ? LatLng(state.riderLatitude!, state.riderLongitude!)
+        //     : null;
+
+
+        print(tracking?.orderId ?? "tracking still null");
+
+        return Scaffold(
+          backgroundColor: backgroundColor,
+          body: SafeArea(
+            child: Column(
+              children: [
+                // ── App bar ──────────────────────────────────────────────────
+                _AppBar(
+                  onClose: () {
+                    context.read<OrderBloc>().add(
+                      UnsubscribeOrderTrackingEvent(widget.orderId),
+                    );
+
+                    Navigator.of(context).pop();
+                  },
+                ),
+
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _refreshTracking,
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // ── Status headline + arrival time ──────────────────
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _headline(tracking),
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Text(
+                                      'Arriving at  ',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        color: textSecondary,
+                                      ),
+                                    ),
+                                    Text(
+                                      tracking?.arrivalTime ?? "",
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                // Progress step bar
+                                _ProgressBar(
+                                  step: tracking?.progressStep ?? 0,
+                                  total: 5,
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Text(
+                                      'Latest arrival by ${tracking?.arrivalTime ?? ""}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.info_outline_rounded,
+                                      size: 14,
+                                      color: textSecondary,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          // ── Map OR cooking animation ────────────────────────
+                          _buildAnimationSection(state),
+
+                          const SizedBox(height: 8),
+
+                          // ── Rider card (only when en-route) ─────────────────
+                          if (status == TrackingStatus.almostThere)
+                            _RiderCard(data: tracking!),
+
+                          _SectionDivider(backgroundColor),
+
+                          _DeliveryDetailsSection(data: tracking!),
+
+                          _SectionDivider(backgroundColor),
+
+                          // ── Share this delivery ─────────────────────────────
+                          _ShareSection(),
+
+                          _SectionDivider(backgroundColor),
+
+                          // ── Order summary ───────────────────────────────────
+                          _OrderSummarySection(
+                            data: tracking,
+                            expanded: _itemsExpanded,
+                            onToggle: () => setState(
+                              () => _itemsExpanded = !_itemsExpanded,
+                            ),
+                          ),
+
+                          _SectionDivider(backgroundColor),
+
+                          // ── Invite friends ──────────────────────────────────
+                          const _InviteFriendsSection(),
+
+                          const SizedBox(height: 32),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLoadingScreen(Color backgroundColor, bool isDark) {
+    final baseColor = isDark ? const Color(0xFF2A2A2A) : Colors.grey.shade300;
+    final highlightColor = isDark
+        ? const Color(0xFF3A3A3A)
+        : Colors.grey.shade100;
+
+    Widget _box(double height, double width, {double radius = 4}) {
+      return Container(
+        height: height,
+        width: width,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: backgroundColor,
       body: SafeArea(
         child: Column(
           children: [
-            // ── App bar ──────────────────────────────────────────────────
-            _AppBar(onClose: () => Navigator.of(context).pop()),
-
+            _AppBar(
+              onClose: () {
+                context.read<OrderBloc>().add(
+                  UnsubscribeOrderTrackingEvent(widget.orderId),
+                );
+                Navigator.of(context).pop();
+              },
+            ),
             Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Status headline + arrival time ──────────────────
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _headline,
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                              color: textPrimary,
+              child: Shimmer.fromColors(
+                baseColor: baseColor,
+                highlightColor: highlightColor,
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _box(28, 220), // "Preparing your order…"
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                _box(16, 80), // "Arriving at"
+                                const SizedBox(width: 4),
+                                _box(16, 60), // time value
+                              ],
                             ),
+                            const SizedBox(height: 10),
+                            _box(8, double.infinity, radius: 4), // progress bar
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                _box(12, 180), // "Latest arrival by…"
+                                const SizedBox(width: 4),
+                                _box(14, 14, radius: 7), // info icon
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // ── Map / Animation section ───────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _box(280, double.infinity, radius: 16),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // ── Rider card ────────────────────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Container(
+                          height: 88,
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          const SizedBox(height: 4),
-                          Row(
+                          child: Row(
                             children: [
-                              Text(
-                                'Arriving at  ',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  color: textSecondary,
+                              _box(48, 48, radius: 24), // avatar
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _box(16, 120), // rider name
+                                    const SizedBox(height: 8),
+                                    _box(14, 180), // vehicle / plate
+                                  ],
                                 ),
                               ),
-                              Text(
-                                _data.arrivalTime,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w900,
-                                  color: textPrimary,
-                                ),
-                              ),
+                              _box(40, 40, radius: 20), // call/chat icon
                             ],
                           ),
-                          const SizedBox(height: 10),
-                          // Progress step bar
-                          _ProgressBar(step: _data.progressStep, total: 5),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Text(
-                                'Latest arrival by ${_data.latestArrivalTime}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: textSecondary,
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // ── Divider ─────────────────────────────────────────
+                      _box(8, double.infinity),
+
+                      // ── Delivery details ──────────────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _box(16, 140), // section title
+                            const SizedBox(height: 12),
+                            _box(14, double.infinity), // address line 1
+                            const SizedBox(height: 8),
+                            _box(14, 200), // address line 2
+                          ],
+                        ),
+                      ),
+
+                      // ── Divider ─────────────────────────────────────────
+                      _box(8, double.infinity),
+
+                      // ── Share section ─────────────────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            _box(40, 40, radius: 20), // share icon
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _box(14, 160), // "Share this delivery"
+                                  const SizedBox(height: 6),
+                                  _box(12, 220), // subtitle
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // ── Divider ─────────────────────────────────────────
+                      _box(8, double.infinity),
+
+                      // ── Order summary ─────────────────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                _box(16, 100), // "Order summary"
+                                _box(16, 16, radius: 8), // chevron
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            ...List.generate(
+                              3,
+                              (index) => Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    _box(14, 140), // item name
+                                    _box(14, 50), // price
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                Icons.info_outline_rounded,
-                                size: 14,
-                                color: textSecondary,
-                              ),
-                            ],
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // ── Divider ─────────────────────────────────────────
+                      _box(8, double.infinity),
+
+                      // ── Invite friends ────────────────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: _box(80, double.infinity, radius: 12),
+                      ),
+
+                      const SizedBox(height: 32),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorScreen({
+    required Color backgroundColor,
+    required String? message,
+    required VoidCallback onRetry,
+    required bool isDark,
+  }) {
+    final textPrimary = isDark ? AppColors.textWhite : AppColors.textDark;
+    final textSecondary = isDark
+        ? AppColors.textGreyDark
+        : AppColors.textGreyLight;
+
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _AppBar(onClose: () => Navigator.of(context).pop()),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 64,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Something went wrong',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: textPrimary,
                       ),
                     ),
-
-                    // ── Map OR cooking animation ────────────────────────
-                    _buildAnimationSection(_data.status),
-
-                    const SizedBox(height: 8),
-
-                    // ── Rider card (only when en-route) ─────────────────
-                    if (_data.status == TrackingStatus.almostThere)
-                      _RiderCard(data: _data),
-
-                    _SectionDivider(backgroundColor),
-
-                    // ── Delivery details ────────────────────────────────
-                    _DeliveryDetailsSection(data: _data),
-
-                    _SectionDivider(backgroundColor),
-
-                    // ── Share this delivery ─────────────────────────────
-                    _ShareSection(),
-
-                    _SectionDivider(backgroundColor),
-
-                    // ── Order summary ───────────────────────────────────
-                    _OrderSummarySection(
-                      data: _data,
-                      expanded: _itemsExpanded,
-                      onToggle: () =>
-                          setState(() => _itemsExpanded = !_itemsExpanded),
+                    const SizedBox(height: 12),
+                    Text(
+                      message ??
+                          'We couldn\'t load your tracking details.\nPlease try again.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.4,
+                        color: textSecondary,
+                      ),
                     ),
-
-                    _SectionDivider(backgroundColor),
-
-                    // ── Invite friends ──────────────────────────────────
-                    const _InviteFriendsSection(),
-
                     const SizedBox(height: 32),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: onRetry,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: const Text(
+                          'Retry',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -645,9 +1102,15 @@ class _ShakerPainter extends CustomPainter {
 // ════════════════════════════════════════════════════════════════════════════
 
 class _LiveMapSection extends StatefulWidget {
-  final TrackingData data;
+  final LatLng riderPosition;
+  final LatLng deliveryPosition;
+  final int? minutesAway;
 
-  const _LiveMapSection({required this.data});
+  const _LiveMapSection({
+    required this.riderPosition,
+    required this.deliveryPosition,
+    this.minutesAway,
+  });
 
   @override
   State<_LiveMapSection> createState() => _LiveMapSectionState();
@@ -671,7 +1134,7 @@ class _LiveMapSectionState extends State<_LiveMapSection>
   void initState() {
     super.initState();
 
-    _riderPos = widget.data.riderPosition ?? widget.data.deliveryPosition;
+    _riderPos = widget.riderPosition;
 
     _pulseCtrl = AnimationController(
       vsync: this,
@@ -690,7 +1153,7 @@ class _LiveMapSectionState extends State<_LiveMapSection>
   void didUpdateWidget(covariant _LiveMapSection oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    final newRiderPosition = widget.data.riderPosition;
+    final newRiderPosition = widget.riderPosition;
 
     if (newRiderPosition != null && newRiderPosition != _riderPos) {
       _riderPos = newRiderPosition;
@@ -701,7 +1164,7 @@ class _LiveMapSectionState extends State<_LiveMapSection>
   Future<void> _loadRoute() async {
     if (_loadingRoute) return;
 
-    final destination = widget.data.deliveryPosition;
+    final destination = widget.deliveryPosition;
 
     setState(() {
       _loadingRoute = true;
@@ -794,7 +1257,7 @@ class _LiveMapSectionState extends State<_LiveMapSection>
 
   @override
   Widget build(BuildContext context) {
-    final destination = widget.data.deliveryPosition;
+    final destination = widget.deliveryPosition;
 
     return SizedBox(
       height: 230,
@@ -916,7 +1379,7 @@ class _LiveMapSectionState extends State<_LiveMapSection>
           ),
 
           // ETA
-          if (widget.data.minutesAway != null)
+          if (widget.minutesAway != null)
             MarkerLayer(
               markers: [
                 Marker(
@@ -942,8 +1405,8 @@ class _LiveMapSectionState extends State<_LiveMapSection>
                       ],
                     ),
                     child: Text(
-                      '${widget.data.minutesAway} Minute'
-                      '${widget.data.minutesAway == 1 ? '' : 's'} away',
+                      '${widget.minutesAway} Minute'
+                      '${widget.minutesAway == 1 ? '' : 's'} away',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -988,7 +1451,7 @@ class _PinTailPainter extends CustomPainter {
 // ════════════════════════════════════════════════════════════════════════════
 
 class _RiderCard extends StatelessWidget {
-  final TrackingData data;
+  final OrderTrackingDto data;
 
   const _RiderCard({required this.data});
 
@@ -1012,9 +1475,9 @@ class _RiderCard extends StatelessWidget {
             children: [
               // Avatar
               ClipOval(
-                child: data.riderAvatarUrl != null
+                child: data.riderImg.isNotNullOrEmpty
                     ? CachedNetworkImage(
-                        imageUrl: data.riderAvatarUrl!,
+                        imageUrl: data.riderImg ?? "https://plus.unsplash.com/premium_vector-1780412293228-47d963476faf?q=80&w=2360&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
                         width: 52,
                         height: 52,
                         fit: BoxFit.cover,
@@ -1200,7 +1663,7 @@ class _RiderCard extends StatelessWidget {
 // ════════════════════════════════════════════════════════════════════════════
 
 class _DeliveryDetailsSection extends StatelessWidget {
-  final TrackingData data;
+  final OrderTrackingDto data;
 
   const _DeliveryDetailsSection({required this.data});
 
@@ -1224,7 +1687,7 @@ class _DeliveryDetailsSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          _DetailRow(label: 'Address', value: data.address),
+          _DetailRow(label: 'Address', value: data.deliveryAddress),
           _DetailRow(label: 'Type', value: data.deliveryType),
           _DetailRow(label: 'Instructions', value: data.instructions),
           _DetailRow(label: 'Service', value: data.serviceType, isLast: true),
@@ -1343,7 +1806,7 @@ class _ShareSection extends StatelessWidget {
 // ════════════════════════════════════════════════════════════════════════════
 
 class _OrderSummarySection extends StatelessWidget {
-  final TrackingData data;
+  final OrderTrackingDto data;
   final bool expanded;
   final VoidCallback onToggle;
 

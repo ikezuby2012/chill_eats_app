@@ -15,6 +15,7 @@ import 'package:uber_eats/core/service/notification_service.dart';
 import 'package:uber_eats/core/utils/failure.dart';
 import 'package:uber_eats/features/user/checkout/data/datasource/payment_hub_datasource.dart';
 import 'package:uber_eats/features/user/orders/data/datasource/order_hub_datasource.dart';
+import 'package:uber_eats/features/user/orders/data/datasource/tracking_hub_data_source.dart';
 
 abstract class AuthEvent extends Equatable {
   const AuthEvent();
@@ -211,6 +212,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     required NotificationRepository notificationRepository,
     required PaymentHubDataSource hub,
     required OrderHubDataSource orderHub,
+    required TrackingHubDatasource trackingHub,
   }) : _api = api,
        _storage = storage ?? const FlutterSecureStorage(),
        _notificationRepository = notificationRepository,
@@ -250,13 +252,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         await _hub.connect(AppConstants.actualUrl, accessToken);
         await _orderHub.connect(AppConstants.actualUrl, accessToken);
 
+
         emit(Authenticated(_buildUser(d)));
       } catch (_) {
         await _storage.deleteAll();
         emit(const Unauthenticated());
       }
     } else {
-
       final payload = JwtDecoder.decode(token);
       try {
         final resp = await _api.dio.get('/users/me');
@@ -265,6 +267,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
         await _hub.connect(AppConstants.actualUrl, token);
         await _orderHub.connect(AppConstants.actualUrl, token);
+        // await _trackingHub.connect(baseUrl: AppConstants.actualUrl, token: token);
 
         emit(
           Authenticated(
@@ -323,6 +326,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         registerDeviceToken();
         await _hub.connect(AppConstants.actualUrl, accessToken);
         await _orderHub.connect(AppConstants.actualUrl, accessToken);
+        // await _trackingHub.connect(baseUrl: AppConstants.actualUrl, token: accessToken);
 
         // authenticated
         emit(

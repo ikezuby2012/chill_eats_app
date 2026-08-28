@@ -43,7 +43,7 @@ class AppConstants {
 
   static const IsProduction = false;
   static const localUrl =
-      "http://192.168.0.118:5000/api/v1"; //"http://10.10.10.209:5000/api/v1";  : 192.168.43.134 192.168.0.118:   192.168.43.134
+      "http://192.168.0.118:5000/api/v1"; //"http://10.10.9.45/api/v1";  : 192.168.43.134 192.168.0.118:   192.168.43.134
   static const prodUrl = "";
   static const baseUrl = IsProduction ? prodUrl : localUrl;
   static const actualUrl = IsProduction ? "" : "http://192.168.0.118:5000";
